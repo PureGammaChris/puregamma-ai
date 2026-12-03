@@ -984,7 +984,7 @@ def _parse_plaid_liabilities(payload: dict) -> dict:
         raise ValueError("expected Plaid liabilities and accounts")
     accounts = {row["account_id"]: row for row in payload["accounts"]}
     breakdown = []
-    debt_ids = {key for key, row in accounts.items() if row.get("type") in {"credit", "loan"}}
+    debt_ids = set()
     for key, label in (("credit", "credit_card"), ("mortgage", "mortgage"), ("student", "student_loan"),
                        ("loan", "loan"), ("line_of_credit", "line_of_credit")):
         rows = details[key] if key in {"credit", "mortgage", "student"} else details.get(key)
@@ -1009,6 +1009,12 @@ def _parse_plaid_liabilities(payload: dict) -> dict:
                     "origination_principal": row.get("origination_principal_amount"),
                 })
             breakdown.append(item)
+
+    # Some credit and loan accounts have a balance but no product-specific detail.
+    for account_id, account in accounts.items():
+        if account.get("type") in {"credit", "loan"} and account_id not in debt_ids:
+            debt_ids.add(account_id)
+            breakdown.append({"type": account["type"], "account_id": account_id})
 
     balances = {key: accounts.get(key, {}).get("balances") or {} for key in debt_ids}
     for item in breakdown:

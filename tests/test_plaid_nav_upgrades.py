@@ -165,6 +165,26 @@ def test_liabilities_feed_net_nav(api_client, db, demo_user, monkeypatch, card_b
         assert combined["net_nav"] is None
 
 
+@pytest.mark.parametrize(("currency", "total"), [("USD", 150), ("CAD", None)])
+def test_liability_breakdown_includes_accounts_without_product_details(currency, total):
+    payload = {
+        "accounts": [
+            {"account_id": "card", "type": "credit", "balances": {"current": 50, "iso_currency_code": "USD"}},
+            {"account_id": "car", "type": "loan", "balances": {"current": 100, "iso_currency_code": currency}},
+            {"account_id": "cash", "type": "depository", "balances": {"current": 25, "iso_currency_code": "USD"}},
+        ],
+        "liabilities": {"credit": [{"account_id": "card"}], "mortgage": None, "student": None},
+    }
+
+    result = portfolio_service._parse_plaid_liabilities(payload)
+
+    assert result["total"] == total
+    assert [row["account_id"] for row in result["breakdown"]] == ["card", "car"]
+    assert result["breakdown"][1] == {
+        "account_id": "car", "type": "loan", "current_balance": 100, "currency": currency,
+    }
+
+
 @pytest.mark.parametrize(("stored", "expected"), [("250.75", 250.75), ("0", 0), (False, None),
                                                  ("not recorded", None), ("NaN", None), ("Infinity", None)])
 def test_portfolio_reads_historical_liability_totals(api_client, db, demo_user, stored, expected):
