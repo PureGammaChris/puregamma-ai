@@ -6,7 +6,6 @@ import re
 import time
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
-from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -25,7 +24,7 @@ from packages.data.provider import (
     ProviderUsage,
     validate_public_https_url,
 )
-from packages.data.rss_provider import canonical_url, clean_html
+from packages.data.rss_provider import canonical_url, clean_html, feed_published_at
 
 
 CHAINCATCHER_HOSTS = {"www.chaincatcher.com", "chaincatcher.com", "api.chaincatcher.com"}
@@ -37,16 +36,6 @@ def _aware(value: datetime | None) -> datetime | None:
     if value is None:
         return None
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-
-
-def _published(entry: dict[str, Any]) -> datetime | None:
-    value = entry.get("published") or entry.get("updated")
-    if not value:
-        return None
-    try:
-        return _aware(parsedate_to_datetime(str(value)))
-    except (TypeError, ValueError):
-        return None
 
 
 def _content_kind(value: str | None) -> str:
@@ -216,7 +205,7 @@ class ChainCatcherProvider(DataSourceProvider):
                     content="",
                     summary=summarize(summary_text or title),
                     url=url,
-                    published_at=_published(entry),
+                    published_at=feed_published_at(entry),
                     language=language,
                     symbols=extract_symbols(text),
                     topics=classify_topics(text),

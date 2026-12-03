@@ -51,15 +51,18 @@ def canonical_url(value: str) -> str:
     return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), urlencode(query), ""))
 
 
-def _published(entry: dict) -> datetime | None:
-    value = entry.get("published") or entry.get("updated")
-    if not value:
-        return None
-    try:
-        parsed = parsedate_to_datetime(value)
-        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-    except (TypeError, ValueError):
-        return None
+def feed_published_at(entry: dict) -> datetime | None:
+    for field in ("published", "updated"):
+        value = entry.get(field)
+        if not isinstance(value, str) or not value.strip():
+            continue
+        for parse_date in (datetime.fromisoformat, parsedate_to_datetime):
+            try:
+                parsed = parse_date(value.strip())
+            except (ValueError, TypeError, OverflowError):
+                continue
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    return None
 
 
 class RSSProvider(DataSourceProvider):
@@ -147,7 +150,7 @@ class RSSProvider(DataSourceProvider):
                         summary=summarize(body or title),
                         url=canonical_url(url),
                         author=clean_html(entry.get("author"), 200) or "",
-                        published_at=_published(entry),
+                        published_at=feed_published_at(entry),
                         language=source.language,
                         symbols=extract_symbols(text),
                         topics=classify_topics(text),
