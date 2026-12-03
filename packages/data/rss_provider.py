@@ -72,7 +72,8 @@ class RSSProvider(DataSourceProvider):
 
     def __init__(self, sources: list[RSSSource] | None = None, timeout_seconds: float | None = None, max_response_bytes: int | None = None, validators: dict[str, dict[str, str]] | None = None):
         settings = get_settings()
-        self.sources = sources or self.load_sources(settings.rss_config_path)
+        self.sources = (self.load_sources(settings.rss_config_path) if sources is None
+                        else [source for source in sources if source.enabled])
         self.timeout_seconds = timeout_seconds or settings.rss_request_timeout
         self.max_response_bytes = max_response_bytes or settings.provider_max_response_bytes
         self._validators: dict[str, dict[str, str]] = dict(validators or {})
@@ -174,7 +175,7 @@ class RSSProvider(DataSourceProvider):
             except Exception as exc:
                 errors.append(f"{source.name}: {str(exc)[:240]}")
         self._usage.items += len(documents)
-        return ProviderFetchResult(documents=self.deduplicate(documents), not_modified=unchanged == len(self.sources), errors=errors)
+        return ProviderFetchResult(documents=self.deduplicate(documents), not_modified=bool(self.sources) and unchanged == len(self.sources), errors=errors)
 
     def health_check(self) -> DataSourceHealth:
         if not self.sources:
@@ -187,6 +188,8 @@ class RSSProvider(DataSourceProvider):
             return DataSourceHealth(status, str(exc))
 
     def sync(self) -> DataSourceSyncResult:
+        if not self.sources:
+            return DataSourceSyncResult(status=DataSourceStatus.NOT_CONNECTED)
         fetched = self.fetch_latest()
         records: list[dict] = []
         for document in fetched.documents:
