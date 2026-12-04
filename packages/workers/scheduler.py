@@ -385,26 +385,21 @@ def main() -> None:
     logger.info("scheduler_lock_acquired holder=%s ttl_seconds=%s", token, LOCK_HOLDER_TTL_SECONDS)
     try:
         scheduler = build_scheduler()
+        # Renew only the lease acquired above. A fresh SET NX leaves its TTL
+        # untouched. The TTL allows one renewal interval to be missed.
+        scheduler.add_job(
+            renew_redis_lock,
+            IntervalTrigger(minutes=5),
+            args=["scheduler", token],
+            kwargs={"ttl_seconds": LOCK_HOLDER_TTL_SECONDS},
+            id="scheduler_lock_renew",
+            max_instances=1,
+            coalesce=True,
+        )
     except BaseException:
-        # Release before propagating: a scheduler that cannot build must not leave
-        # the lock behind for its own restart to trip over.
         logger.exception("scheduler_build_failed")
         release_redis_lock("scheduler", token)
         raise
-    # Keep our own lock alive. This must use renew (which checks the stored
-    # owner and extends the TTL): calling acquire again would be a SET NX against
-    # a key we already hold, which returns False and leaves the TTL untouched, so
-    # the lock would quietly expire under a running scheduler. The holder TTL is
-    # longer than this interval, so a single missed renewal is harmless.
-    scheduler.add_job(
-        renew_redis_lock,
-        IntervalTrigger(minutes=5),
-        args=["scheduler", token],
-        kwargs={"ttl_seconds": LOCK_HOLDER_TTL_SECONDS},
-        id="scheduler_lock_renew",
-        max_instances=1,
-        coalesce=True,
-    )
     try:
         scheduler.start()
     finally:

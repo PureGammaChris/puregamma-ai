@@ -127,6 +127,20 @@ def test_a_live_sibling_still_wins(fake_redis, monkeypatch, holder):
     assert fake_redis.get(key) == holder, "another instance's lock must be left alone"
 
 
+def test_failed_renewal_job_registration_releases_the_lock(fake_redis, monkeypatch):
+    scheduler = _StubScheduler([])
+
+    def reject_job(*args, **kwargs):
+        raise RuntimeError("cannot register renewal")
+
+    monkeypatch.setattr(scheduler, "add_job", reject_job)
+    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda: scheduler)
+
+    with pytest.raises(RuntimeError, match="cannot register renewal"):
+        scheduler_module.main()
+    assert fake_redis.get(redis_lock.lock_key("scheduler")) is None
+
+
 class _StubScheduler:
     """Stands in for BlockingScheduler: records that start() was reached."""
 
