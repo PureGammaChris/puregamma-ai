@@ -373,7 +373,7 @@ def main() -> None:
         # naming this same container, and every restart then refuses to run until
         # the holder TTL expires — fifteen minutes of missing schedules that look
         # exactly like a duplicate instance. reclaim_own_lock only ever deletes a
-        # lock whose owner shares this process's hostname with a different pid.
+        # lock whose recorded hostname and PID both match this process.
         if reclaim_own_lock("scheduler"):
             logger.warning("scheduler_lock_reclaimed_previous_holder")
             acquired, token = acquire_redis_lock("scheduler", ttl_seconds=LOCK_HOLDER_TTL_SECONDS)

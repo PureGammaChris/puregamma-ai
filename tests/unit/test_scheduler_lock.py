@@ -113,17 +113,18 @@ def test_a_dead_holder_can_be_replaced_by_the_container_that_reuses_its_name(fak
     assert fake_redis.get(key) is None, "the lock must be released when the scheduler exits"
 
 
-def test_a_live_sibling_still_wins(fake_redis, monkeypatch):
+@pytest.mark.parametrize("holder", ["differenthost:7", "schedulerhost:7"])
+def test_a_live_sibling_still_wins(fake_redis, monkeypatch, holder):
     """The invariant the lock exists for: no second scheduler while one runs."""
     monkeypatch.setattr(redis_lock, "instance_identity", lambda: "schedulerhost:1")
     key = redis_lock.lock_key("scheduler")
-    fake_redis.set(key, "differenthost:7", nx=True, ex=900)
+    fake_redis.set(key, holder, nx=True, ex=900)
 
     monkeypatch.setattr(scheduler_module, "build_scheduler", lambda: pytest.fail("must not build a second scheduler"))
     with pytest.raises(SystemExit) as exit_info:
         scheduler_module.main()
     assert "refusing to start a duplicate" in str(exit_info.value)
-    assert fake_redis.get(key) == "differenthost:7", "another instance's lock must be left alone"
+    assert fake_redis.get(key) == holder, "another instance's lock must be left alone"
 
 
 class _StubScheduler:
