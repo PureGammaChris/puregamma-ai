@@ -141,14 +141,77 @@ def test_failed_renewal_job_registration_releases_the_lock(fake_redis, monkeypat
     assert fake_redis.get(redis_lock.lock_key("scheduler")) is None
 
 
+@pytest.mark.parametrize("successor", [None, "successor:42"])
+def test_scheduler_stops_when_redis_confirms_lease_loss(fake_redis, monkeypatch, successor):
+    key = redis_lock.lock_key("scheduler")
+
+    def lose_lease():
+        fake_redis.delete(key)
+        if successor is not None:
+            fake_redis.set(key, successor, nx=True, ex=900)
+
+    scheduler = _StubScheduler([], before_renewal=lose_lease)
+    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda: scheduler)
+
+    with pytest.raises(SystemExit, match="scheduler lease lost"):
+        scheduler_module.main()
+
+    assert scheduler.shutdown_waits == [False]
+    assert fake_redis.get(key) == successor, "the old process must not delete the successor's lease"
+
+
+def test_scheduler_does_not_stop_on_a_transient_redis_error(fake_redis, monkeypatch):
+    original_eval = fake_redis.eval
+
+    def fail_renewal(script, *args):
+        if script == redis_lock.RENEW_SCRIPT:
+            raise ConnectionError("temporarily unavailable")
+        return original_eval(script, *args)
+
+    monkeypatch.setattr(fake_redis, "eval", fail_renewal)
+    scheduler = _StubScheduler([], before_renewal=lambda: None)
+    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda: scheduler)
+
+    scheduler_module.main()
+
+    assert scheduler.shutdown_waits == []
+    assert fake_redis.get(redis_lock.lock_key("scheduler")) is None
+
+
+def test_scheduler_renewal_job_extends_the_existing_lease(fake_redis, monkeypatch):
+    key = redis_lock.lock_key("scheduler")
+
+    def use_lease_time():
+        fake_redis.ttl_ms[key] = 60_000
+
+    scheduler = _StubScheduler([], before_renewal=use_lease_time)
+    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda: scheduler)
+    monkeypatch.setattr(redis_lock, "release_redis_lock", lambda *args: False)
+
+    scheduler_module.main()
+
+    assert scheduler.shutdown_waits == []
+    assert fake_redis.ttl_ms[key] == redis_lock.LOCK_HOLDER_TTL_SECONDS * 1000
+
+
 class _StubScheduler:
     """Stands in for BlockingScheduler: records that start() was reached."""
 
-    def __init__(self, started: list[bool]) -> None:
+    def __init__(self, started: list[bool], *, before_renewal=None) -> None:
         self.started = started
+        self.before_renewal = before_renewal
+        self.renew = None
+        self.shutdown_waits: list[bool] = []
 
-    def add_job(self, *args, **kwargs) -> None:  # noqa: D102 - no behaviour needed
-        return None
+    def add_job(self, callback, trigger, *, args=(), kwargs=None, **options) -> None:
+        assert options["id"] == "scheduler_lock_renew"
+        self.renew = lambda: callback(*args, **(kwargs or {}))
 
     def start(self) -> None:
         self.started.append(True)
+        if self.before_renewal is not None:
+            self.before_renewal()
+            self.renew()
+
+    def shutdown(self, *, wait: bool) -> None:
+        self.shutdown_waits.append(wait)

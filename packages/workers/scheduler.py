@@ -360,10 +360,11 @@ def main() -> None:
     # the lock (fails open when Redis is down; idempotency keys still apply).
     from packages.workers.redis_lock import (
         LOCK_HOLDER_TTL_SECONDS,
+        LockRenewalStatus,
         acquire_redis_lock,
         reclaim_own_lock,
         release_redis_lock,
-        renew_redis_lock,
+        renew_redis_lock_with_status,
     )
 
     acquired, token = acquire_redis_lock("scheduler", ttl_seconds=LOCK_HOLDER_TTL_SECONDS)
@@ -377,21 +378,32 @@ def main() -> None:
         if reclaim_own_lock("scheduler"):
             logger.warning("scheduler_lock_reclaimed_previous_holder")
             acquired, token = acquire_redis_lock("scheduler", ttl_seconds=LOCK_HOLDER_TTL_SECONDS)
-    if not acquired:
+    if not acquired or token is None:
         raise SystemExit(
             "Another scheduler instance holds pg:lock:scheduler; refusing to "
             "start a duplicate (deploy checklist: only one scheduler may run)"
         )
     logger.info("scheduler_lock_acquired holder=%s ttl_seconds=%s", token, LOCK_HOLDER_TTL_SECONDS)
+    lost_status: LockRenewalStatus | None = None
     try:
         scheduler = build_scheduler()
+
+        def renew_scheduler_lease() -> None:
+            nonlocal lost_status
+            status = renew_redis_lock_with_status("scheduler", token, LOCK_HOLDER_TTL_SECONDS)
+            if status in (LockRenewalStatus.MISSING, LockRenewalStatus.NOT_OWNER):
+                lost_status = status
+                logger.error("scheduler_lock_lost reason=%s holder=%s", status.name.lower(), token)
+                # This job runs on the scheduler's own executor. Waiting for all
+                # jobs here would wait for the current thread to exit.
+                scheduler.shutdown(wait=False)
+
         # Renew only the lease acquired above. A fresh SET NX leaves its TTL
-        # untouched. The TTL allows one renewal interval to be missed.
+        # untouched. A transient Redis error still uses the fail-open policy;
+        # once Redis confirms loss, this process must stop scheduling new work.
         scheduler.add_job(
-            renew_redis_lock,
+            renew_scheduler_lease,
             IntervalTrigger(minutes=5),
-            args=["scheduler", token],
-            kwargs={"ttl_seconds": LOCK_HOLDER_TTL_SECONDS},
             id="scheduler_lock_renew",
             max_instances=1,
             coalesce=True,
@@ -404,6 +416,8 @@ def main() -> None:
         scheduler.start()
     finally:
         release_redis_lock("scheduler", token)
+    if lost_status is not None:
+        raise SystemExit(f"scheduler lease lost ({lost_status.name.lower()}); stopped scheduling")
 
 
 if __name__ == "__main__":

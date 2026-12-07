@@ -264,23 +264,3 @@ def test_redis_outage_fails_open_and_still_returns_a_token(monkeypatch):
     assert acquired is True
     assert token  # releasing a fail-open acquire must not blow up
     assert redis_lock.release_redis_lock("scheduler", token) is False
-
-
-def test_scheduler_renews_instead_of_reacquiring():
-    """The renewal job must call renew, not acquire.
-
-    Pins the actual defect: `acquire` is SET NX, so using it to renew silently
-    left the TTL untouched while the docstring claimed the lock was kept alive.
-    """
-    import inspect
-
-    from packages.workers import scheduler as scheduler_module
-
-    source = inspect.getsource(scheduler_module.main)
-    assert "renew_redis_lock" in source
-    assert "LOCK_HOLDER_TTL_SECONDS" in source
-    # The renewal job must receive the token, otherwise renew cannot prove ownership.
-    assert "args=[\"scheduler\", token]" in source
-    # A bare `acquire_redis_lock("scheduler")` used as the renewal target would
-    # re-introduce the bug, so the acquire call must unpack the tuple.
-    assert "acquired, token = acquire_redis_lock" in source

@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import os
 import socket
+from enum import Enum
 
 logger = logging.getLogger("puregamma.workers.lock")
 
@@ -32,6 +33,13 @@ if current ~= ARGV[1] then return 1 end
 redis.call('DEL', KEYS[1])
 return 2
 """
+
+
+class LockRenewalStatus(Enum):
+    MISSING = 0
+    NOT_OWNER = 1
+    RENEWED = 2
+    UNAVAILABLE = "unavailable"
 
 
 def instance_identity() -> str:
@@ -75,7 +83,14 @@ def acquire_redis_lock(name: str, ttl_seconds: int = 600, *, token: str | None =
 
 
 def renew_redis_lock(name: str, token: str, ttl_seconds: int = 600) -> bool:
-    """Extend a lock we still own.
+    """Extend a lock we still own, preserving the historical boolean result."""
+    return renew_redis_lock_with_status(name, token, ttl_seconds) is LockRenewalStatus.RENEWED
+
+
+def renew_redis_lock_with_status(
+    name: str, token: str, ttl_seconds: int = 600
+) -> LockRenewalStatus:
+    """Extend a lock we still own and distinguish lease loss from unavailability.
 
     ``acquire_redis_lock`` uses ``SET NX``, so calling it again to "renew" is a
     no-op that returns False and leaves the TTL untouched — a previous version
@@ -92,10 +107,10 @@ def renew_redis_lock(name: str, token: str, ttl_seconds: int = 600) -> bool:
         result = get_redis().eval(
             RENEW_SCRIPT, 1, lock_key(name), token, int(ttl_seconds * 1000)
         )
-        return int(result) == 2
+        return LockRenewalStatus(int(result))
     except Exception:
         logger.warning("redis_lock_renew_failed name=%s", name)
-        return False
+        return LockRenewalStatus.UNAVAILABLE
 
 
 def release_redis_lock(name: str, token: str | None = None) -> bool:
