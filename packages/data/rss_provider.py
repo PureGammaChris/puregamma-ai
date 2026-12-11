@@ -51,15 +51,18 @@ def canonical_url(value: str) -> str:
     return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), urlencode(query), ""))
 
 
-def _published(entry: dict) -> datetime | None:
-    value = entry.get("published") or entry.get("updated")
-    if not value:
-        return None
-    try:
-        parsed = parsedate_to_datetime(value)
-        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-    except (TypeError, ValueError):
-        return None
+def feed_published_at(entry: dict) -> datetime | None:
+    for field in ("published", "updated"):
+        value = entry.get(field)
+        if not isinstance(value, str) or not value.strip():
+            continue
+        for parse_date in (datetime.fromisoformat, parsedate_to_datetime):
+            try:
+                parsed = parse_date(value.strip())
+            except (ValueError, TypeError, OverflowError):
+                continue
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    return None
 
 
 class RSSProvider(DataSourceProvider):
@@ -69,10 +72,11 @@ class RSSProvider(DataSourceProvider):
 
     def __init__(self, sources: list[RSSSource] | None = None, timeout_seconds: float | None = None, max_response_bytes: int | None = None, validators: dict[str, dict[str, str]] | None = None):
         settings = get_settings()
-        self.sources = sources or self.load_sources(settings.rss_config_path)
+        self.sources = (self.load_sources(settings.rss_config_path) if sources is None
+                        else [source for source in sources if source.enabled])
         self.timeout_seconds = timeout_seconds or settings.rss_request_timeout
         self.max_response_bytes = max_response_bytes or settings.provider_max_response_bytes
-        self._validators: dict[str, dict[str, str]] = validators or {}
+        self._validators: dict[str, dict[str, str]] = dict(validators or {})
         self._usage = ProviderUsage()
 
     @staticmethod
@@ -80,7 +84,7 @@ class RSSProvider(DataSourceProvider):
         raw = yaml.safe_load(Path(path).read_text()) or {}
         return [RSSSource(**item) for item in raw.get("sources", []) if item.get("enabled", True)]
 
-    def _fetch(self, source: RSSSource) -> bytes | None:
+    def _fetch(self, source: RSSSource) -> httpx.Response | None:
         host = urlsplit(source.url).hostname or ""
         validate_public_https_url(source.url, {host}, resolve_dns=False)
         headers = {"User-Agent": "PureGamma AI/1.0 RSS", **self._validators.get(source.id, {})}
@@ -109,14 +113,7 @@ class RSSProvider(DataSourceProvider):
             raise ProviderError("http_error", f"{source.name} returned HTTP {response.status_code}", status_code=response.status_code)
         if len(response.content) > self.max_response_bytes:
             raise ProviderError("response_too_large", f"{source.name} response exceeded size limit")
-        validators = {}
-        if response.headers.get("etag"):
-            validators["If-None-Match"] = response.headers["etag"]
-        if response.headers.get("last-modified"):
-            validators["If-Modified-Since"] = response.headers["last-modified"]
-        if validators:
-            self._validators[source.id] = validators
-        return response.content
+        return response
 
     @property
     def validators(self) -> dict[str, dict[str, str]]:
@@ -131,11 +128,11 @@ class RSSProvider(DataSourceProvider):
         unchanged = 0
         for source in self.sources:
             try:
-                content = self._fetch(source)
-                if content is None:
+                response = self._fetch(source)
+                if response is None:
                     unchanged += 1
                     continue
-                parsed = feedparser.parse(content)
+                parsed = feedparser.parse(response.content)
                 if getattr(parsed, "bozo", False) and not parsed.entries:
                     raise ProviderError("parse_error", f"{source.name} feed could not be parsed")
                 for entry in parsed.entries[:100]:
@@ -154,7 +151,7 @@ class RSSProvider(DataSourceProvider):
                         summary=summarize(body or title),
                         url=canonical_url(url),
                         author=clean_html(entry.get("author"), 200) or "",
-                        published_at=_published(entry),
+                        published_at=feed_published_at(entry),
                         language=source.language,
                         symbols=extract_symbols(text),
                         topics=classify_topics(text),
@@ -165,10 +162,20 @@ class RSSProvider(DataSourceProvider):
                         retention_policy=source.retention_policy,
                         redistribution_allowed=source.redistribution_allowed,
                     ))
+                # A health probe or a rejected feed must leave the ingestion checkpoint intact.
+                validators = {}
+                if response.headers.get("etag"):
+                    validators["If-None-Match"] = response.headers["etag"]
+                if response.headers.get("last-modified"):
+                    validators["If-Modified-Since"] = response.headers["last-modified"]
+                if validators:
+                    self._validators[source.id] = validators
+                else:
+                    self._validators.pop(source.id, None)
             except Exception as exc:
                 errors.append(f"{source.name}: {str(exc)[:240]}")
         self._usage.items += len(documents)
-        return ProviderFetchResult(documents=self.deduplicate(documents), not_modified=unchanged == len(self.sources), errors=errors)
+        return ProviderFetchResult(documents=self.deduplicate(documents), not_modified=bool(self.sources) and unchanged == len(self.sources), errors=errors)
 
     def health_check(self) -> DataSourceHealth:
         if not self.sources:
@@ -181,6 +188,8 @@ class RSSProvider(DataSourceProvider):
             return DataSourceHealth(status, str(exc))
 
     def sync(self) -> DataSourceSyncResult:
+        if not self.sources:
+            return DataSourceSyncResult(status=DataSourceStatus.NOT_CONNECTED)
         fetched = self.fetch_latest()
         records: list[dict] = []
         for document in fetched.documents:

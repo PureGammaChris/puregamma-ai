@@ -11,7 +11,6 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
@@ -19,6 +18,7 @@ import feedparser
 import httpx
 
 from packages.data.provider import ProviderError, validate_public_https_url
+from packages.data.rss_provider import feed_published_at
 
 
 BRAVE_SEARCH_URL = "https://api.search.brave.com/res/v1/web/search"
@@ -95,16 +95,6 @@ def _safe_result_url(value: str) -> str | None:
             pass
         return value
     except ProviderError:
-        return None
-
-
-def _published(value: Any) -> datetime | None:
-    if not value:
-        return None
-    try:
-        parsed = parsedate_to_datetime(str(value))
-        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-    except (TypeError, ValueError):
         return None
 
 
@@ -208,7 +198,7 @@ class OnlineResearchProvider:
                 title=title,
                 snippet=_clean(row.get("summary") or row.get("description"), 1_000),
                 url=url,
-                published_at=_published(row.get("published") or row.get("updated")),
+                published_at=feed_published_at(row),
                 fetched_at=fetched_at,
             ))
             if len(results) >= limit:
