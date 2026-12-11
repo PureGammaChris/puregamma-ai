@@ -36,7 +36,7 @@ export default async function GatewayPage({ params }: { params: { locale: Locale
           {zh ? "打开 API 文档" : "Open API docs"} <ArrowRight size={16} aria-hidden />
         </Link>
       </header>
-      <GatewayConsole locale={params.locale} dashboard={dashboard} initialKeys={keys.keys} initialRequests={requests.requests} initialUsage={usage} />
+      <GatewayConsole locale={params.locale} dashboard={dashboard} initialKeys={keys.keys} keyLimit={keys.limit} keysUnavailable={keys.unavailable} initialRequests={requests.requests} requestsUnavailable={requests.unavailable} initialUsage={usage} />
     </div>
   );
 }
