@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -17,11 +18,11 @@ def enqueue(task_name: str, *args) -> None:
     celery_app.send_task(task_name, args=list(args))
 
 
-def build_scheduler() -> BlockingScheduler:
+def build_scheduler(publish_job: Callable[..., None] = enqueue) -> BlockingScheduler:
     settings = get_settings()
     scheduler = BlockingScheduler(timezone="UTC")
     scheduler.add_job(
-        enqueue,
+        publish_job,
         CronTrigger(hour=0, minute=0),
         args=["puregamma.generate_shared_daily_market_intelligence"],
         id="shared_daily_market_intelligence",
@@ -33,22 +34,22 @@ def build_scheduler() -> BlockingScheduler:
     # wrappers that delegate to the orchestrator. Keeping both the 00:00 warm
     # and the every-minute orchestrator is sufficient.
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(minutes=15),
         args=["puregamma.scan_market_anomalies"],
         id="market_anomaly_scan",
     )
     scheduler.add_job(
-        enqueue, IntervalTrigger(hours=1), args=["puregamma.scan_market_anomalies"], id="funding_oi_scan"
+        publish_job, IntervalTrigger(hours=1), args=["puregamma.scan_market_anomalies"], id="funding_oi_scan"
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(hours=4),
         args=["puregamma.generate_shared_daily_market_intelligence"],
         id="market_regime_summary",
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(minutes=1),
         args=["puregamma.dispatch_due_daily_briefs"],
         id="send_daily_reports",
@@ -56,7 +57,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(minutes=15),
         args=["puregamma.recover_stale_credit_reservations"],
         id="recover_stale_credit_reservations",
@@ -64,7 +65,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(minutes=1),
         args=["puregamma.retry_notification_deliveries"],
         id="retry_notification_deliveries",
@@ -73,7 +74,7 @@ def build_scheduler() -> BlockingScheduler:
     )
     # Photon inbound crash/retry recovery (no-op until IMESSAGE_PROVIDER=photon).
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(minutes=1),
         args=["puregamma.reap_photon_inbound_tasks"],
         id="photon_inbound_reaper",
@@ -84,7 +85,7 @@ def build_scheduler() -> BlockingScheduler:
     # X bot is enabled, but scheduling it is required to recover a worker loss
     # or a missed Celery countdown after an otherwise successful webhook ACK.
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(minutes=1),
         args=["puregamma.reap_x_inbound_tasks"],
         id="x_inbound_reaper",
@@ -92,13 +93,13 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         CronTrigger(hour=1, minute=0),
         args=["puregamma.check_subscription_status"],
         id="subscription_status_check",
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         CronTrigger(
             day_of_week="mon-fri",
             hour=9,
@@ -111,7 +112,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         CronTrigger(hour=0, minute=5),
         args=["puregamma.generate_portfolio_nav"],
         id="portfolio_nav_snapshot",
@@ -119,7 +120,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(seconds=settings.nautilus_runtime_sync_interval_seconds),
         args=["puregamma.sync_nautilus_runtime_runs"],
         id="nautilus_runtime_run_sync",
@@ -127,7 +128,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(seconds=settings.nautilus_runtime_sync_interval_seconds),
         args=["puregamma.sync_nautilus_paper_accounts"],
         id="nautilus_paper_account_sync",
@@ -137,7 +138,7 @@ def build_scheduler() -> BlockingScheduler:
     # --- LIVE Trading Control Plane (each job is a cheap no-op when no LIVE
     #     mandate exists; intervals respect the single-server budget) --------
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(seconds=max(5, settings.live_price_refresh_interval_seconds)),
         args=["puregamma.refresh_live_market_prices"],
         id="live_market_price_refresh",
@@ -145,7 +146,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(seconds=max(5, settings.live_order_sync_interval_seconds)),
         args=["puregamma.sync_live_order_statuses"],
         id="live_order_status_sync",
@@ -153,7 +154,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(seconds=max(30, settings.live_balance_sync_interval_seconds)),
         args=["puregamma.sync_live_balances_and_positions"],
         id="live_balance_position_sync",
@@ -161,7 +162,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(seconds=max(30, settings.live_nav_calc_interval_seconds)),
         args=["puregamma.calc_nav_for_active_accounts"],
         id="live_nav_calculation",
@@ -169,7 +170,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         CronTrigger(hour=max(0, min(23, settings.live_reconciliation_hour_utc)), minute=30),
         args=["puregamma.daily_live_reconciliation"],
         id="live_daily_reconciliation",
@@ -177,7 +178,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(minutes=settings.nautilus_reconcile_interval_minutes),
         args=["puregamma.reconcile_active_trading_accounts"],
         id="nautilus_account_reconciliation",
@@ -185,7 +186,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(seconds=settings.nautilus_market_refresh_interval_seconds),
         args=["puregamma.refresh_nautilus_public_market_data"],
         id="nautilus_public_market_refresh",
@@ -194,7 +195,7 @@ def build_scheduler() -> BlockingScheduler:
     )
     if settings.research_runner_enabled:
         scheduler.add_job(
-            enqueue,
+            publish_job,
             IntervalTrigger(
                 seconds=max(
                     10,
@@ -209,7 +210,7 @@ def build_scheduler() -> BlockingScheduler:
     if settings.data_sync_worker_enabled:
         if settings.binance_public_data_enabled:
             scheduler.add_job(
-                enqueue,
+                publish_job,
                 IntervalTrigger(minutes=max(1, settings.binance_sync_interval_minutes)),
                 args=["puregamma.sync_data_provider", "binance"],
                 id="provider_binance_market_sync",
@@ -217,7 +218,7 @@ def build_scheduler() -> BlockingScheduler:
                 coalesce=True,
             )
         scheduler.add_job(
-            enqueue,
+            publish_job,
             IntervalTrigger(minutes=settings.rss_sync_interval),
             args=["puregamma.sync_data_provider", "rss"],
             id="provider_rss_sync",
@@ -226,7 +227,7 @@ def build_scheduler() -> BlockingScheduler:
         )
         if settings.chaincatcher_sync_enabled:
             scheduler.add_job(
-                enqueue,
+                publish_job,
                 IntervalTrigger(minutes=max(2, settings.chaincatcher_sync_interval_minutes)),
                 args=["puregamma.sync_data_provider", "chaincatcher"],
                 id="provider_chaincatcher_newswire_sync",
@@ -234,7 +235,7 @@ def build_scheduler() -> BlockingScheduler:
                 coalesce=True,
             )
         scheduler.add_job(
-            enqueue,
+            publish_job,
             IntervalTrigger(minutes=settings.fintwit_sync_interval),
             args=["puregamma.sync_data_provider", "fintwit"],
             id="provider_fintwit_sync",
@@ -242,7 +243,7 @@ def build_scheduler() -> BlockingScheduler:
             coalesce=True,
         )
         scheduler.add_job(
-            enqueue,
+            publish_job,
             IntervalTrigger(minutes=settings.x_sync_interval),
             args=["puregamma.sync_data_provider", "x-twitter"],
             id="provider_x_sync",
@@ -251,7 +252,7 @@ def build_scheduler() -> BlockingScheduler:
         )
         if settings.defillama_free_enabled:
             scheduler.add_job(
-                enqueue,
+                publish_job,
                 IntervalTrigger(minutes=max(5, settings.defillama_sync_interval_minutes)),
                 args=["puregamma.sync_data_provider", "defillama-free"],
                 id="provider_defillama_sync",
@@ -260,7 +261,7 @@ def build_scheduler() -> BlockingScheduler:
             )
         if settings.the_graph_enabled:
             scheduler.add_job(
-                enqueue,
+                publish_job,
                 IntervalTrigger(minutes=max(5, settings.onchain_sync_interval_minutes)),
                 args=["puregamma.sync_data_provider", "the-graph"],
                 id="provider_the_graph_sync",
@@ -269,7 +270,7 @@ def build_scheduler() -> BlockingScheduler:
             )
         if settings.onchain_rpc_enabled:
             scheduler.add_job(
-                enqueue,
+                publish_job,
                 IntervalTrigger(minutes=max(5, settings.onchain_sync_interval_minutes)),
                 args=["puregamma.sync_data_provider", "evm-rpc"],
                 id="provider_evm_rpc_sync",
@@ -278,7 +279,7 @@ def build_scheduler() -> BlockingScheduler:
             )
         if settings.bloomberg_mode in {"mock", "production"}:
             scheduler.add_job(
-                enqueue,
+                publish_job,
                 IntervalTrigger(hours=1),
                 args=["puregamma.sync_data_provider", "bloomberg"],
                 id="provider_bloomberg_sync",
@@ -286,7 +287,7 @@ def build_scheduler() -> BlockingScheduler:
                 coalesce=True,
             )
         scheduler.add_job(
-            enqueue,
+            publish_job,
             CronTrigger(hour=2, minute=30),
             args=["puregamma.purge_expired_source_documents"],
             id="provider_retention_cleanup",
@@ -294,7 +295,7 @@ def build_scheduler() -> BlockingScheduler:
             coalesce=True,
         )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         CronTrigger(hour=1, minute=40),
         args=["puregamma.refresh_backtest_lab_candles"],
         id="backtest_lab_candles_refresh",
@@ -302,7 +303,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(minutes=5),
         args=["puregamma.refresh_mstr_btc_dashboard"],
         id="mstr_btc_dashboard_refresh",
@@ -310,7 +311,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(minutes=15),
         args=["puregamma.build_research_events"],
         id="research_events_build",
@@ -318,7 +319,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         CronTrigger(hour=10, minute=5),
         args=["puregamma.sync_earnings_calendar"],
         id="research_earnings_calendar_morning",
@@ -326,7 +327,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         CronTrigger(hour=22, minute=5),
         args=["puregamma.sync_earnings_calendar"],
         id="research_earnings_calendar_evening",
@@ -334,7 +335,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         # 03:00 is a product/business-time requirement, not UTC. Making the
         # timezone explicit prevents a container or host timezone change from
         # shifting provider-price approval windows.
@@ -345,7 +346,7 @@ def build_scheduler() -> BlockingScheduler:
         coalesce=True,
     )
     scheduler.add_job(
-        enqueue,
+        publish_job,
         IntervalTrigger(minutes=5),
         args=["puregamma.healthcheck_gateway_providers"],
         id="gateway_provider_healthcheck",
@@ -385,8 +386,14 @@ def main() -> None:
         )
     logger.info("scheduler_lock_acquired holder=%s ttl_seconds=%s", token, LOCK_HOLDER_TTL_SECONDS)
     lost_status: LockRenewalStatus | None = None
+
+    def publish_if_lease_active(task_name: str, *args) -> None:
+        # An executor may start an already queued callback after shutdown.
+        if lost_status is None:
+            enqueue(task_name, *args)
+
     try:
-        scheduler = build_scheduler()
+        scheduler = build_scheduler(publish_if_lease_active)
 
         def renew_scheduler_lease() -> None:
             nonlocal lost_status

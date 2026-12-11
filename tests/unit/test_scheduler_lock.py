@@ -100,7 +100,7 @@ def test_a_dead_holder_can_be_replaced_by_the_container_that_reuses_its_name(fak
 
     started: list[bool] = []
     warnings: list[str] = []
-    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda: _StubScheduler(started))
+    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda _publish_job: _StubScheduler(started))
     monkeypatch.setattr(
         scheduler_module.logger,
         "warning",
@@ -120,7 +120,7 @@ def test_a_live_sibling_still_wins(fake_redis, monkeypatch, holder):
     key = redis_lock.lock_key("scheduler")
     fake_redis.set(key, holder, nx=True, ex=900)
 
-    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda: pytest.fail("must not build a second scheduler"))
+    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda _publish_job: pytest.fail("must not build a second scheduler"))
     with pytest.raises(SystemExit) as exit_info:
         scheduler_module.main()
     assert "refusing to start a duplicate" in str(exit_info.value)
@@ -134,7 +134,7 @@ def test_failed_renewal_job_registration_releases_the_lock(fake_redis, monkeypat
         raise RuntimeError("cannot register renewal")
 
     monkeypatch.setattr(scheduler, "add_job", reject_job)
-    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda: scheduler)
+    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda _publish_job: scheduler)
 
     with pytest.raises(RuntimeError, match="cannot register renewal"):
         scheduler_module.main()
@@ -151,13 +151,35 @@ def test_scheduler_stops_when_redis_confirms_lease_loss(fake_redis, monkeypatch,
             fake_redis.set(key, successor, nx=True, ex=900)
 
     scheduler = _StubScheduler([], before_renewal=lose_lease)
-    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda: scheduler)
+    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda _publish_job: scheduler)
 
     with pytest.raises(SystemExit, match="scheduler lease lost"):
         scheduler_module.main()
 
     assert scheduler.shutdown_waits == [False]
     assert fake_redis.get(key) == successor, "the old process must not delete the successor's lease"
+
+
+def test_queued_job_does_not_publish_after_confirmed_lease_loss(fake_redis, monkeypatch):
+    published = []
+    monkeypatch.setattr(scheduler_module.celery_app, "send_task", lambda name, args: published.append((name, args)))
+
+    def run_jobs(scheduler):
+        dispatch = scheduler.get_job("send_daily_reports")
+        renew = scheduler.get_job("scheduler_lock_renew")
+        dispatch.func(*dispatch.args)
+        fake_redis.delete(redis_lock.lock_key("scheduler"))
+        renew.func(*renew.args)
+        # An executor can still start a job it accepted before shutdown.
+        dispatch.func(*dispatch.args)
+
+    monkeypatch.setattr(scheduler_module.BlockingScheduler, "start", run_jobs)
+    monkeypatch.setattr(scheduler_module.BlockingScheduler, "shutdown", lambda self, wait: None)
+
+    with pytest.raises(SystemExit, match="scheduler lease lost"):
+        scheduler_module.main()
+
+    assert published == [("puregamma.dispatch_due_daily_briefs", [])]
 
 
 def test_scheduler_does_not_stop_on_a_transient_redis_error(fake_redis, monkeypatch):
@@ -170,7 +192,7 @@ def test_scheduler_does_not_stop_on_a_transient_redis_error(fake_redis, monkeypa
 
     monkeypatch.setattr(fake_redis, "eval", fail_renewal)
     scheduler = _StubScheduler([], before_renewal=lambda: None)
-    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda: scheduler)
+    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda _publish_job: scheduler)
 
     scheduler_module.main()
 
@@ -185,7 +207,7 @@ def test_scheduler_renewal_job_extends_the_existing_lease(fake_redis, monkeypatc
         fake_redis.ttl_ms[key] = 60_000
 
     scheduler = _StubScheduler([], before_renewal=use_lease_time)
-    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda: scheduler)
+    monkeypatch.setattr(scheduler_module, "build_scheduler", lambda _publish_job: scheduler)
     monkeypatch.setattr(redis_lock, "release_redis_lock", lambda *args: False)
 
     scheduler_module.main()
