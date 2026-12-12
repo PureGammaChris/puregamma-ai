@@ -142,6 +142,7 @@
   white-space: nowrap;
 }
 
+.publicLinks a[aria-current="page"],
 .publicLinks a:hover,
 .signin:hover { color: var(--nav-accent); }
 
@@ -185,12 +186,24 @@
 .mobileActions .signin { font-size: .75rem; }
 .mobileActions .signup { padding-inline: .7rem; }
 
+@media (max-width: 374px) {
+  .barInner { gap: .3rem; padding-inline: .5rem; }
+  .barInner :global(.pg-brand-lockup--small) {
+    --pg-brand-mark-size: 21px;
+    --pg-brand-type-size: 14px;
+    --pg-brand-gap: 4px;
+  }
+  .mobileActions .signup { padding-inline: .5rem; font-size: .75rem; }
+}
+
 @media (min-width: 768px) {
   .mobileActions { display: none; }
 }
 
 @media (min-width: 1024px) {
   .workspace { padding-left: 272px; }
+}
+@media (min-width: 1100px) {
   .publicLinks {
     display: flex;
     align-items: center;
