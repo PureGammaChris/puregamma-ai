@@ -95,12 +95,19 @@
     .api-grid { grid-template-columns: minmax(260px,.8fr) minmax(0,1.2fr); align-items: stretch; }
     .api-actions { align-items: flex-start; flex-wrap: wrap; gap: 8px 16px; }
     .code-card { background: #111210; min-width: 0; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
-    .code-bar { justify-content: space-between; gap: 12px; padding: 6px 18px; border-bottom: 1px solid var(--line); font: 14px var(--mono); }
+    .code-bar { justify-content: space-between; flex-wrap: wrap; gap: 0 12px; padding: 6px 18px; border-bottom: 1px solid var(--line); font: 14px var(--mono); }
+    .languages { display: flex; gap: 16px; }
+    .languages button { min-height: 44px; padding: 0; font: inherit; color: var(--muted); background: transparent; border: none; border-bottom: 2px solid transparent; }
+    .languages button[aria-pressed="true"] { color: var(--gold); border-color: currentColor; }
+    .quick-links { display: flex; gap: 6px 24px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 22px; font-size: 14px; }
+    .quick-links a { display: inline-flex; align-items: center; min-height: 44px; }
+    .quick-links a:hover { color: var(--gold); }
+    .workspace [role="tabpanel"] { scroll-margin-top: 94px; }
     .copy { min-height: 44px; border: 0; background: transparent; color: var(--gold); font: 13px var(--sans); }
     .code-card pre { margin: 0; padding: 20px; overflow: auto; max-width: 100%; font: 13px/1.85 var(--mono); color: #e2dcd2; }
     .code-card code { font: inherit; }
     .syntax { color: #eac38d; }
-    .api-note { margin: 20px 0 0; color: var(--muted); font-size: 13px; }
+    .api-note { margin: 20px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
     .footer { flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-block: 20px 30px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
     .footer a { display: inline-flex; align-items: center; min-height: 44px; }
     .noscript { color: var(--gold); }
@@ -127,6 +134,9 @@
       .tab { padding-inline: 16px; }
       .card { padding: 20px; border-radius: 14px; }
       .code-card { border-radius: 14px; }
+      .code-bar { padding: 4px 12px; font-size: 12px; }
+      .languages { gap: 10px; }
+      .quick-links { gap: 4px 16px; }
     }
     @media (max-width: 365px) {
       .links { gap: 8px; }
@@ -189,18 +199,36 @@
             <button class="plan" type="button" data-plan="Pro" aria-label="订阅 Pro，每月 29.90 美元"><span class="plan-name">Pro</span><span class="price">$29.90 <small>/ 月</small></span><span class="plan-arrow" aria-hidden="true">↗</span></button>
             <button class="plan" type="button" data-plan="Max" aria-label="订阅 Max，每月 199 美元"><span class="plan-name">Max</span><span class="price">$199 <small>/ 月</small></span><span class="plan-arrow" aria-hidden="true">↗</span></button>
           </div>
-          <div class="billing"><a class="text-link" href="/zh/billing">管理订阅 <span aria-hidden="true">→</span></a><small class="status" id="checkout" role="status"></small></div>
+          <div class="billing">
+            <a class="text-link" href="/zh/pricing">比较套餐</a>
+            <a class="text-link" href="/zh/billing">管理订阅 <span aria-hidden="true">→</span></a>
+            <small class="status" id="checkout" role="status"></small>
+          </div>
         </aside>
       </section>
       <section class="grid api-grid" id="developer-api" role="tabpanel" aria-labelledby="api-tab">
         <div class="card">
           <h2>接入模型 API</h2>
           <p class="intro">选择美元充值金额，到账后创建密钥。从模型目录选择模型 ID，即可发起调用。</p>
-          <div class="api-actions"><a class="button gold" href="/zh/gateway">充值与密钥管理 <span aria-hidden="true">↗</span></a><a class="text-link" href="/zh/api">模型目录与调用说明 <span aria-hidden="true">→</span></a></div>
+          <div class="api-actions">
+            <a class="button gold" href="/zh/gateway#keys">管理 API 密钥 <span aria-hidden="true">↗</span></a>
+            <a class="text-link" href="/zh/api">模型目录与调用说明 <span aria-hidden="true">→</span></a>
+          </div>
           <p class="api-note">API 按用量从预付余额扣费。运行示例前，请在本地设置 <code>PUREGAMMA_API_KEY</code> 环境变量。</p>
+          <nav class="quick-links" aria-label="API 控制台">
+            <a href="/zh/gateway#wallet">余额充值 ↗</a>
+            <a href="/zh/gateway#usage">用量与请求 ↗</a>
+          </nav>
         </div>
         <div class="code-card">
-          <div class="code-bar"><span>cURL</span><button type="button" class="copy" id="copy" aria-live="polite">复制示例</button></div>
+          <div class="code-bar">
+            <div class="languages" role="group" aria-label="调用示例语言">
+              <button type="button" aria-pressed="true">cURL</button>
+              <button type="button" aria-pressed="false">Python</button>
+              <button type="button" aria-pressed="false">JavaScript</button>
+            </div>
+            <button type="button" class="copy" id="copy" aria-live="polite">复制示例</button>
+          </div>
           <pre tabindex="0" aria-label="cURL 调用示例，可横向滚动"><code id="example"><span class="syntax">curl</span> -sS https://api.puregamma.ai/v1/chat/completions \
   -H "Authorization: Bearer $PUREGAMMA_API_KEY" \
   -H "Content-Type: application/json" \
@@ -212,7 +240,10 @@
       </section>
     </div>
   </main>
-  <footer class="wrap footer"><span>PureGamma Research</span><a href="/zh/api">模型目录与 API 文档 <span aria-hidden="true">↗</span></a></footer>
+  <footer class="wrap footer">
+    <a href="https://app.puregamma.ai/zh">PureGamma AI 研究工作台 ↗</a>
+    <a href="/zh/api">模型目录与 API 文档 <span aria-hidden="true">↗</span></a>
+  </footer>
   <script>
     const byId = (id) => document.getElementById(id);
     const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
@@ -259,6 +290,56 @@
     window.addEventListener('popstate', syncLocation);
     window.addEventListener('hashchange', syncLocation);
 
+    const example = byId('example');
+    const samples = {
+      cURL: example.textContent,
+      Python: `import json
+import os
+from urllib.request import Request, urlopen
+
+payload = {
+    "model": "deepseek-flash",
+    "messages": [{"role": "user", "content": "你好"}],
+}
+request = Request(
+    "https://api.puregamma.ai/v1/chat/completions",
+    data=json.dumps(payload).encode(),
+    headers={
+        "Authorization": "Bearer " + os.environ["PUREGAMMA_API_KEY"],
+        "Content-Type": "application/json",
+    },
+)
+with urlopen(request) as response:
+    print(json.load(response)["choices"][0]["message"]["content"])`,
+      JavaScript: `// Node.js 18+ · .mjs
+const response = await fetch(
+  "https://api.puregamma.ai/v1/chat/completions",
+  {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + process.env.PUREGAMMA_API_KEY,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: "deepseek-flash",
+      messages: [{ role: "user", content: "你好" }]
+    })
+  }
+);
+if (!response.ok) throw new Error(await response.text());
+const data = await response.json();
+console.log(data.choices[0].message.content);`
+    };
+    const languages = document.querySelectorAll('.languages button');
+    for (const language of languages) {
+      language.addEventListener('click', () => {
+        for (const item of languages) item.setAttribute('aria-pressed', String(item === language));
+        example.textContent = samples[language.textContent];
+        example.parentElement.scrollLeft = 0;
+        example.parentElement.setAttribute('aria-label', language.textContent + ' 调用示例，可横向滚动');
+        byId('copy').textContent = '复制示例';
+      });
+    }
     byId('copy').addEventListener('click', async () => {
       const button = byId('copy');
       try {
