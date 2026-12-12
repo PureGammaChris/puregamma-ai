@@ -43,10 +43,13 @@ async function select(key){
 }
 async function historyList(){
  const request = ++historyRequest;
+ const retry = $('retry-history');
+ retry.disabled=true;
  clearTimeout(timer);
  try{
   const jobs=await api('jobs');
   if(request!==historyRequest)return;
+  retry.hidden=true; $('history-error').textContent='';
   ready=true; refresh();
   $('history').hidden=!jobs.length; $('jobs').replaceChildren();
   for (const j of jobs){
@@ -60,13 +63,16 @@ async function historyList(){
   if(jobs.some(j=>['queued','creating','dispatching','running'].includes(j.status)||(j.remote&&!j.closed))) timer=setTimeout(historyList,6000);
  }catch(e){
   if(request!==historyRequest)return;
-  ready=false;refresh();$('history').hidden=true;$('jobs').replaceChildren();$('alert').textContent=e.message
+  ready=false;refresh();$('history').hidden=true;$('jobs').replaceChildren();
+  $('history-error').textContent=e.message;
+  retry.hidden=false; retry.disabled=false;
  }
 }
 for(const [key,label] of Object.entries(labels)){
  const b=node('button',label); b.dataset.key=key; b.onclick=()=>select(key); $('choices').append(b);
 }
 $('save').onclick=()=>download(snapshot);
+$('retry-history').onclick=historyList;
 $('send').onclick=async()=>{
  if(!ready||!snapshot||sending||!confirm('确认将当前公开摘录发送至 Kimi 并使用项目付费额度？'))return;
  sending=true;refresh();

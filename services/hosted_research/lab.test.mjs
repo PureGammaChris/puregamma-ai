@@ -31,11 +31,11 @@ function openLab({ hosted = false } = {}) {
   }
   const context = createContext({
     document: { createElement: element, getElementById },
-    fetch(path) {
+    fetch(path, options = {}) {
       if (path === '/research-lab/status') {
         return Promise.resolve(json({ hosted }));
       }
-      return new Promise(resolve => requests.push({ path, resolve }));
+      return new Promise(resolve => requests.push({ path, method: options.method || 'GET', resolve }));
     },
     setTimeout(callback) {
       const id = ++nextTimer;
@@ -102,6 +102,35 @@ const queuedJob = {
   id: 'fixture-job', status: 'queued', created: 1797033600, frozen: { repo: 'fixture/releases' },
   report: null, remote: 0, closed: 0,
 };
+
+test('a failed history read can be retried without submitting a job', async () => {
+  const lab = openLab({ hosted: true });
+  await setImmediate();
+  const [spot, history] = lab.requests;
+  spot.resolve(evidence('Public release', latestDigest));
+  history.resolve({ ok: false, status: 503 });
+  await setImmediate();
+
+  const retry = lab.getElementById('retry-history');
+  const send = lab.getElementById('send');
+  assert.equal(retry.hidden, false);
+  assert.equal(send.disabled, true);
+  assert.equal(lab.timers.size, 0);
+  const recovering = retry.onclick();
+  assert.equal(retry.disabled, true);
+  const request = lab.requests.at(-1);
+  assert.equal(request.path, '/research-lab/jobs');
+  assert.equal(request.method, 'GET');
+  request.resolve(json([queuedJob]));
+  await recovering;
+
+  assert.equal(retry.hidden, true);
+  assert.equal(lab.getElementById('history-error').textContent, '');
+  assert.equal(send.disabled, false);
+  assert.equal(lab.getElementById('jobs').children[0].children[1].textContent, '排队中');
+  assert.equal(lab.timers.size, 1);
+  assert.equal(lab.requests.length, 3);
+});
 
 for (const [outcome, response] of [
   ['success', json([queuedJob])],
