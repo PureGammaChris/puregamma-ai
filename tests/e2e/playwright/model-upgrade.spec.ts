@@ -588,9 +588,9 @@ test.describe("Gateway console with the upgraded model", () => {
     const requests = page.locator("section, div").filter({ has: page.getByRole("heading", { name: "最近请求" }) }).last();
     // A request row shows the model, token counts, latency, status and cost.
     await expect(requests).toContainText(FLASH);
-    await expect(requests.getByText("400 in / 300 out · 840 ms", { exact: true })).toBeVisible();
+    await expect(requests.getByText("400 in / 300 out · 840ms", { exact: true })).toBeVisible();
     await expect(requests).toContainText("$0.0041");
-    const wallet = page.locator("details").filter({ hasText: "余额记录" });
+    const wallet = page.locator("details").filter({ has: page.getByRole("heading", { name: "余额记录" }) });
     await wallet.locator("summary").click();
     await expect(wallet.getByText("余额 $19.9877", { exact: true })).toBeVisible();
   });
