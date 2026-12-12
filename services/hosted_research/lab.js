@@ -4,6 +4,7 @@ const labels = {spot:'Binance 现货 API',ccxt:'CCXT',nautilus:'NautilusTrader',
 const statusNames = {queued:'排队中',creating:'创建会话',dispatching:'提交中',running:'研究中',
  completed:'引用编号已核对，内容待复核',degraded:'引用不完整，草稿不可直接使用',failed:'研究失败',canceled:'已取消',timed_out:'已超时'};
 let selected, snapshot, ready=false, sending=false, timer;
+let selectionRequest = 0;
 const node = (tag,text) => { const el=document.createElement(tag); el.textContent=text; return el; };
 const date = t => new Date(t*1000).toLocaleString('zh-CN',{hour12:false});
 async function api(path, payload) {
@@ -21,17 +22,22 @@ function download(s, text=''){
 }
 function refresh(){ $('save').disabled=!snapshot; $('send').disabled=!snapshot||!ready||sending; }
 async function select(key){
+ const request = ++selectionRequest;
  selected=key; snapshot=null; refresh();
  for(const b of $('choices').children)b.setAttribute('aria-pressed',String(b.dataset.key===key));
  $('title').textContent=labels[key]; $('meta').textContent='正在获取公开来源…';
  $('feed').replaceChildren(); $('origin').hidden=true;
  $('scope').textContent=(key==='spot'?'仅含现货变更，不涵盖组合保证金（PM）。':'')+'最多 8 条，每条节选 650 字符。发布日期不一定是生效日期。';
  try{
-  const s=await api('evidence/'+key); if(selected!==key)return;
+  const s=await api('evidence/'+key);
+  if(request!==selectionRequest)return;
   snapshot=s; $('meta').textContent=s.items.length+' 条记录　·　采集于 '+date(s.observed)+'　·　快照 '+s.digest.slice(0,10);
   for(const i of s.items){ const row=node('section',''); row.append(node('h3','['+i.n+']　'+i.release),node('p',i.excerpt)); $('feed').append(row); }
   $('origin').href=s.url; $('origin').textContent='查看 '+s.repo+' 原文 ↗'; $('origin').hidden=false;
- }catch(e){if(selected===key)$('meta').textContent=e.message}
+ }catch(e){
+  if(request!==selectionRequest)return;
+  $('meta').textContent=e.message;
+ }
  refresh();
 }
 async function historyList(){
