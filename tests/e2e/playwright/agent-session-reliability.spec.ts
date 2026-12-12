@@ -58,6 +58,26 @@ async function ask(page: Page, text: string) {
 }
 
 test.describe("Agent session reliability", () => {
+  test("completed chat actions link to enabled research routes", async ({ page }) => {
+    await stubChat(page, {
+      snapshot: () => ({
+        messages: [message("mu", "user", "Review BTC"), message("ma", "assistant", "Review complete")],
+      }),
+    });
+    await page.goto("/en/chat/c1");
+    await expect(page.getByRole("link", { name: "Generate trading research" })).toHaveAttribute("href", "/en/research");
+    const strategy = page.getByRole("link", { name: "Draft a strategy" });
+    const safety = page.getByRole("link", { name: "Trading safety" });
+    const initialLaunch = (process.env.NEXT_PUBLIC_INITIAL_LAUNCH_MODE ?? "false") !== "false";
+    if (initialLaunch) {
+      await expect(strategy).toHaveCount(0);
+      await expect(safety).toHaveCount(0);
+    } else {
+      await expect(strategy).toHaveAttribute("href", "/en/strategies");
+      await expect(safety).toHaveAttribute("href", "/en/trading/risk");
+    }
+  });
+
   test("duplicate and foreign frames are ignored; tool steps carry server times", async ({ page }) => {
     let completed = false;
     await stubChat(page, { snapshot: () => ({ messages: completed ? [message("mu", "user", "q"), message("ma", "assistant", "Hello world")] : [] }) });

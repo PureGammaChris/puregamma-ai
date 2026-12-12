@@ -1,10 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { defaultLocale, isLocale, legacyLocaleRoutes, localeCookieName, localeFromAcceptLanguage, localePrefixPattern } from "@/i18n/routing";
-import { requiresAuthentication } from "@/lib/route-access";
+import { isRouteHiddenInInitialLaunch, requiresAuthentication } from "@/lib/route-access";
 import { isChinaIP } from "@/lib/geoip";
 
 const PUBLIC_FILE = /\.(.*)$/;
-const INITIAL_LAUNCH_HIDDEN = ["/signals", "/playbooks", "/strategies", "/trading", "/nautilus", "/data-sources", "/integrations", "/daily-push", "/billing/mock-checkout"];
 
 const PUBLIC_SAAS_HOSTS = new Set(["new.puregamma.ai", "app.puregamma.ai"]);
 const INSTABOX_PREVIEW_HOST = /^3100-[a-z0-9]+\.instabox\.tech$/;
@@ -41,8 +40,7 @@ export async function middleware(request: NextRequest) {
   const pathnameLocale = pathname.match(localePrefixPattern)?.[1];
   if (isLocale(pathnameLocale)) {
     const localPath = pathname.replace(localePrefixPattern, "") || "/";
-    const initialLaunch = process.env.NEXT_PUBLIC_INITIAL_LAUNCH_MODE !== "false";
-    if (initialLaunch && INITIAL_LAUNCH_HIDDEN.some((route) => localPath === route || localPath.startsWith(`${route}/`))) {
+    if (isRouteHiddenInInitialLaunch(localPath)) {
       return redirectTo(request, `/${pathnameLocale}/dashboard`);
     }
     const sessionCookieName = process.env.SESSION_COOKIE_NAME || "pg_session";

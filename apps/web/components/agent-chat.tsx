@@ -20,6 +20,7 @@ import { type Locale, withLocale } from "@/i18n/routing";
 import { AgentAttachment, AgentCapabilities, AgentConversation, AgentEvidenceSummary, AgentMessage, AgentModelOption, AgentRuntimePlan, AgentPluginEntry, AgentSource, SkillSummary, cancelAgentRun, createAgentConversation, deleteAgentConversation, deleteAllAgentConversations, getAgentCapabilities, getAgentConversation, getAgentConversations, getAgentQuota, getAgentQuote, getAgentRunEvents, getGatewayCatalog, getMe, streamAgentMessage } from "@/lib/api";
 import { billingNotice, describeChatFailure, type ChatFailure } from "@/lib/chat-errors";
 import { FLASH_ALIAS_ID, FLASH_MODEL_ID, flashAvailability, platformDefaultModelName } from "@/lib/model-catalog";
+import { isRouteHiddenInInitialLaunch } from "@/lib/route-access";
 import { getMessageNamespace } from "@/lib/translations";
 import { publishCreditBalance } from "@/lib/user-state";
 import { Button } from "@/components/ui";
@@ -964,8 +965,12 @@ export function AgentChat({ locale, initialConversationId }: { locale: Locale; i
               {message.id === latestAssistantId && message.status === "completed" ? (
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-border-pg pt-3">
                   <Link href={withLocale(locale, "/research")} className="inline-flex items-center gap-1.5 rounded-lg border border-border-pg px-2.5 py-1.5 text-xs text-text-pg-muted hover:border-border-pg-strong hover:text-text-pg"><FlaskConical className="h-3 w-3" />{zh ? "生成交易研究" : "Generate trading research"}</Link>
-                  <Link href={withLocale(locale, "/strategies")} className="inline-flex items-center gap-1.5 rounded-lg border border-border-pg px-2.5 py-1.5 text-xs text-text-pg-muted hover:border-border-pg-strong hover:text-text-pg"><Target className="h-3 w-3" />{zh ? "生成策略草案" : "Draft a strategy"}</Link>
-                  <Link href={withLocale(locale, "/trading/risk")} className="inline-flex items-center gap-1.5 rounded-lg border border-border-pg px-2.5 py-1.5 text-xs text-text-pg-muted hover:border-border-pg-strong hover:text-text-pg"><ShieldCheck className="h-3 w-3" />{zh ? "进入交易安全页" : "Trading safety"}</Link>
+                  {!isRouteHiddenInInitialLaunch("/strategies") && (
+                    <Link href={withLocale(locale, "/strategies")} className="inline-flex items-center gap-1.5 rounded-lg border border-border-pg px-2.5 py-1.5 text-xs text-text-pg-muted hover:border-border-pg-strong hover:text-text-pg"><Target className="h-3 w-3" />{zh ? "生成策略草案" : "Draft a strategy"}</Link>
+                  )}
+                  {!isRouteHiddenInInitialLaunch("/trading/risk") && (
+                    <Link href={withLocale(locale, "/trading/risk")} className="inline-flex items-center gap-1.5 rounded-lg border border-border-pg px-2.5 py-1.5 text-xs text-text-pg-muted hover:border-border-pg-strong hover:text-text-pg"><ShieldCheck className="h-3 w-3" />{zh ? "进入交易安全页" : "Trading safety"}</Link>
+                  )}
                 </div>
               ) : null}
             </div>;

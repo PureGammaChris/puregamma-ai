@@ -36,3 +36,22 @@ export function requiresAuthentication(localPath: string): boolean {
     (route) => path === route || path.startsWith(`${route}/`),
   );
 }
+
+const INITIAL_LAUNCH_HIDDEN_ROUTES = [
+  "/signals",
+  "/playbooks",
+  "/strategies",
+  "/trading",
+  "/nautilus",
+  "/data-sources",
+  "/integrations",
+  "/daily-push",
+  "/billing/mock-checkout",
+] as const;
+
+/** Check a locale-stripped route against the initial launch policy. */
+export function isRouteHiddenInInitialLaunch(localPath: string): boolean {
+  return process.env.NEXT_PUBLIC_INITIAL_LAUNCH_MODE !== "false" && INITIAL_LAUNCH_HIDDEN_ROUTES.some(
+    (route) => localPath === route || localPath.startsWith(`${route}/`),
+  );
+}

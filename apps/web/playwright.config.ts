@@ -19,6 +19,7 @@ const apiProxyTarget = process.env.DEV_API_PROXY_TARGET || "https://api.puregamm
 // and answers 503 for everything else, so the suite runs fully offline.
 const ssrApiPort = process.env.PLAYWRIGHT_SSR_API_PORT || "3599";
 const ssrApiUrl = process.env.PLAYWRIGHT_SSR_API_URL || `http://127.0.0.1:${ssrApiPort}`;
+const initialLaunchMode = (process.env.NEXT_PUBLIC_INITIAL_LAUNCH_MODE ?? "false") !== "false";
 
 // `set "KEY=VALUE" && ...` rather than `set KEY=VALUE&& ...`: without the space
 // the value keeps the trailing whitespace, so `REQUIRE_AUTH` reads as "false "
@@ -26,7 +27,7 @@ const ssrApiUrl = process.env.PLAYWRIGHT_SSR_API_URL || `http://127.0.0.1:${ssrA
 // then only ever saw `/login?returnTo=...` for authenticated routes.
 const devEnv: Record<string, string> = {
   NEXT_DIST_DIR: ".next-playwright",
-  NEXT_PUBLIC_INITIAL_LAUNCH_MODE: "false",
+  NEXT_PUBLIC_INITIAL_LAUNCH_MODE: String(initialLaunchMode),
   NEXT_PUBLIC_API_URL: apiUrl,
   DEV_API_PROXY_TARGET: apiProxyTarget,
   REQUIRE_AUTH: "false",
