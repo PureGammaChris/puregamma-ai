@@ -5,6 +5,7 @@ const statusNames = {queued:'排队中',creating:'创建会话',dispatching:'提
  completed:'引用编号已核对，内容待复核',degraded:'引用不完整，草稿不可直接使用',failed:'研究失败',canceled:'已取消',timed_out:'已超时'};
 let selected, snapshot, ready=false, sending=false, timer;
 let selectionRequest = 0;
+let historyRequest = 0;
 const node = (tag,text) => { const el=document.createElement(tag); el.textContent=text; return el; };
 const date = t => new Date(t*1000).toLocaleString('zh-CN',{hour12:false});
 async function api(path, payload) {
@@ -41,9 +42,12 @@ async function select(key){
  refresh();
 }
 async function historyList(){
+ const request = ++historyRequest;
  clearTimeout(timer);
  try{
-  const jobs=await api('jobs'); ready=true; refresh();
+  const jobs=await api('jobs');
+  if(request!==historyRequest)return;
+  ready=true; refresh();
   $('history').hidden=!jobs.length; $('jobs').replaceChildren();
   for (const j of jobs){
    const row=node('section',''); row.append(node('h3',j.frozen.repo+' · '+date(j.created)),node('p',statusNames[j.status]||j.status));
@@ -54,7 +58,10 @@ async function historyList(){
    $('jobs').append(row);
   }
   if(jobs.some(j=>['queued','creating','dispatching','running'].includes(j.status)||(j.remote&&!j.closed))) timer=setTimeout(historyList,6000);
- }catch(e){ready=false;refresh();$('history').hidden=true;$('jobs').replaceChildren();$('alert').textContent=e.message}
+ }catch(e){
+  if(request!==historyRequest)return;
+  ready=false;refresh();$('history').hidden=true;$('jobs').replaceChildren();$('alert').textContent=e.message
+ }
 }
 for(const [key,label] of Object.entries(labels)){
  const b=node('button',label); b.dataset.key=key; b.onclick=()=>select(key); $('choices').append(b);
