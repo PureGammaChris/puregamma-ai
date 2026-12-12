@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { Context } from '@deepseek-ai/cordis'
+import PgTsyHttpRuntimeProvider from '../plugins/pg-tsy-runtime-http/src/index.ts'
 import { parsePgTsyHealth } from '../plugins/pg-tsy-runtime-http/src/health-contract.ts'
 
 const health = {
@@ -63,4 +67,68 @@ test('unsafe Rust u64 counters and contradictory readiness are rejected', () => 
   assert.throws(() => parse({ ...health, mode: 'live-but-not-really' }), /unknown execution mode/)
   assert.throws(() => parse({ ...health, blocking_gates: [null] }), /invalid blocking_gates/)
   assert.throws(() => parse({ ...health, last_error: {} }), /invalid last_error/)
+})
+
+async function mountRuntime(t, handler, requestTimeoutMs = 5000) {
+  const server = createServer(handler)
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    server.close()
+    server.closeAllConnections()
+  })
+  const root = new Context()
+  const fork = root.plugin(PgTsyHttpRuntimeProvider, {
+    baseUrl: `http://127.0.0.1:${server.address().port}`,
+    requestTimeoutMs,
+  })
+  t.after(() => fork.dispose())
+  await fork.await()
+  return { runtime: root.get('pgTsyRuntime'), fork }
+}
+
+for (const phase of ['headers', 'body']) {
+  test(`health deadline covers stalled response ${phase} and permits recovery`, { timeout: 5000 }, async t => {
+    let attempts = 0
+    const { runtime } = await mountRuntime(t, (_request, response) => {
+      attempts += 1
+      if (attempts === 1) {
+        if (phase === 'body') response.write('{')
+        return
+      }
+      response.end(JSON.stringify(health))
+    }, 500)
+    await assert.rejects(runtime.health(), { name: 'AbortError' })
+    assert.equal((await runtime.health()).ready, true)
+  })
+}
+
+test('readiness rejects truncated JSON and preserves a booting 503 response', async t => {
+  let booting = false
+  const { runtime } = await mountRuntime(t, (_request, response) => {
+    if (!booting) return response.end('{')
+    response.writeHead(503)
+    response.end(JSON.stringify({ ...health, ready: false, lease_healthy: false, blocking_gates: ['RuntimeLeaseAcquired'] }))
+  })
+  await assert.rejects(runtime.ready(), SyntaxError)
+  booting = true
+  const result = await runtime.ready()
+  assert.equal(result.ready, false)
+  assert.deepEqual(result.blockingGates, ['RuntimeLeaseAcquired'])
+})
+
+test('unloading the provider cancels both pending probes', { timeout: 5000 }, async t => {
+  const started = Promise.withResolvers()
+  const paths = new Set()
+  const { runtime, fork } = await mountRuntime(t, (request, response) => {
+    response.write('{')
+    paths.add(request.url)
+    if (paths.size === 2) started.resolve()
+  }, 30000)
+  const probes = [runtime.health(), runtime.ready()].map(probe =>
+    assert.rejects(probe, { name: 'AbortError' }))
+  await started.promise
+  assert.deepEqual(paths, new Set(['/healthz', '/readyz']))
+  await fork.dispose()
+  await Promise.all(probes)
 })
