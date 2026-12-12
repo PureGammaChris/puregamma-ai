@@ -394,6 +394,8 @@ def main() -> None:
 
     try:
         scheduler = build_scheduler(publish_if_lease_active)
+        # A slow broker can occupy every worker publishing tasks.
+        scheduler.add_executor("threadpool", alias="lease", max_workers=1)
 
         def renew_scheduler_lease() -> None:
             nonlocal lost_status
@@ -412,6 +414,9 @@ def main() -> None:
             renew_scheduler_lease,
             IntervalTrigger(minutes=5),
             id="scheduler_lock_renew",
+            executor="lease",
+            # A late renewal can still confirm whether this process owns the lease.
+            misfire_grace_time=None,
             max_instances=1,
             coalesce=True,
         )

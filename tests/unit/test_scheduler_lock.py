@@ -11,7 +11,12 @@ decision is exercised rather than described.
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+from threading import Event
+
 import pytest
+from apscheduler.executors.pool import ThreadPoolExecutor
+from apscheduler.schedulers.background import BackgroundScheduler
 
 from packages.workers import redis_lock, scheduler as scheduler_module
 
@@ -216,6 +221,55 @@ def test_scheduler_renewal_job_extends_the_existing_lease(fake_redis, monkeypatc
     assert fake_redis.ttl_ms[key] == redis_lock.LOCK_HOLDER_TTL_SECONDS * 1000
 
 
+@pytest.mark.parametrize("late_by_seconds", [0, 2])
+def test_scheduler_renews_lease_while_publish_pool_is_busy(fake_redis, monkeypatch, late_by_seconds):
+    key = redis_lock.lock_key("scheduler")
+    publish_started = Event()
+    publish_released = Event()
+    lease_renewed = Event()
+    scheduler = BackgroundScheduler(timezone="UTC", executors={"default": ThreadPoolExecutor(max_workers=1)})
+
+    def block_publish(_task_name, args):
+        publish_started.set()
+        publish_released.wait(timeout=10)
+
+    original_eval = fake_redis.eval
+
+    def observe_renewal(script, *args):
+        result = original_eval(script, *args)
+        if script == redis_lock.RENEW_SCRIPT and result == 2:
+            lease_renewed.set()
+        return result
+
+    def build(publish_job):
+        scheduler.add_job(publish_job, "date", args=["example.task"], misfire_grace_time=None)
+        return scheduler
+
+    start = scheduler.start
+
+    def exercise_renewal():
+        start()
+        try:
+            assert publish_started.wait(timeout=5), "expected the only publisher to be occupied"
+            fake_redis.ttl_ms[key] = 60_000
+            due_at = datetime.now(timezone.utc) - timedelta(seconds=late_by_seconds)
+            scheduler.modify_job("scheduler_lock_renew", next_run_time=due_at)
+            assert lease_renewed.wait(timeout=2), "lease renewal waited for the blocked publisher"
+            assert fake_redis.ttl_ms[key] == redis_lock.LOCK_HOLDER_TTL_SECONDS * 1000
+        finally:
+            publish_released.set()
+            scheduler.shutdown()
+
+    monkeypatch.setattr(scheduler_module.celery_app, "send_task", block_publish)
+    monkeypatch.setattr(fake_redis, "eval", observe_renewal)
+    monkeypatch.setattr(scheduler_module, "build_scheduler", build)
+    monkeypatch.setattr(scheduler, "start", exercise_renewal)
+
+    scheduler_module.main()
+
+    assert fake_redis.get(key) is None
+
+
 class _StubScheduler:
     """Stands in for BlockingScheduler: records that start() was reached."""
 
@@ -224,6 +278,9 @@ class _StubScheduler:
         self.before_renewal = before_renewal
         self.renew = None
         self.shutdown_waits: list[bool] = []
+
+    def add_executor(self, *_args, **_kwargs) -> None:
+        return None
 
     def add_job(self, callback, trigger, *, args=(), kwargs=None, **options) -> None:
         assert options["id"] == "scheduler_lock_renew"
