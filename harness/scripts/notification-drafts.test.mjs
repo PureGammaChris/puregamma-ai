@@ -16,10 +16,14 @@ test('notification edits survive polling and are isolated by account', async () 
   let snapshot = { status: 'ready', value: { accountId: 'first', available: true, observedAt: time(0),
     timezone: 'UTC', maxLength: 1000, imessage: { recipient: 'first@example.invalid' }, deliveries: [] } }
   let submitted
+  let pendingSave
+  let saveTime = 70
   const remote = {
     notificationsUpdateDailyBrief: async request => {
       submitted = request
-      return { ok: true, value: { available: true, observedAt: time(70), preferences: { ...request, maxLength: 3000 } } }
+      if (pendingSave) return pendingSave.promise
+      return { ok: true, value: { available: true, observedAt: time(saveTime),
+        preferences: { timezone: snapshot.value.timezone, ...request, maxLength: 3000 } } }
     },
     notificationsRequestImessageVerification: async () => ({ ok: true, value: { available: true, challengeId: 'challenge-1' } }),
     notificationsConfirmImessageVerification: async () => ({ ok: true, value: { available: true, observedAt: time(68), recipient: 'new@example.invalid' } }),
@@ -30,9 +34,11 @@ test('notification edits survive polling and are isolated by account', async () 
   const input = key => mounted.root.findAllByType('label').find(label =>
     label.findAllByType('span')[0]?.children[0] === key)?.findByType('input')
   const change = (key, value) => renderer.act(() => input(key).props.onChange({ currentTarget: { value } }))
+  const findButton = key => mounted.root.findAllByType('button').find(button => button.children[0] === key)
   const click = async key => {
-    const button = mounted.root.findAllByType('button').find(button => button.children[0] === key)
+    const button = findButton(key)
     assert.ok(button, key)
+    assert.equal(button.props.disabled, false, key)
     await renderer.act(async () => button.props.onClick())
   }
   const refresh = (at, patch = {}) => renderer.act(() => {
@@ -57,9 +63,11 @@ test('notification edits survive polling and are isolated by account', async () 
   await click('confirmCode')
   assert.equal(input('code'), undefined)
   await click('save')
-  assert.equal(submitted.maxLength, 4000)
-  assert.equal('quietHours' in submitted, false)
+  // The other device's timezone change must survive a save of maxLength.
+  assert.deepEqual(submitted, { maxLength: 4000 })
+  assert.equal(input('timezone').props.value, 'Asia/Shanghai')
   assert.equal(input('maxLength').props.value, '3000')
+  assert.equal(findButton('save').props.disabled, true)
   refresh(69) // Late result from a read that started before the save.
   assert.equal(input('maxLength').props.value, '3000')
   refresh(75, { maxLength: 2900 })
@@ -68,6 +76,22 @@ test('notification edits survive polling and are isolated by account', async () 
   change('timezone', 'Europe/Berlin')
   await click('discard')
   assert.equal(input('timezone').props.value, 'Asia/Shanghai')
+
+  // A second edit made during a save must not resubmit the first edit.
+  pendingSave = Promise.withResolvers()
+  change('maxLength', '4500')
+  await click('save')
+  change('timezone', 'America/New_York')
+  await renderer.act(async () => pendingSave.resolve({ ok: true, value: { available: true, observedAt: time(80),
+    preferences: { timezone: 'Asia/Shanghai', maxLength: 3000 } } }))
+  assert.equal(input('maxLength').props.value, '3000')
+  assert.equal(input('timezone').props.value, 'America/New_York')
+  pendingSave = undefined
+  saveTime = 85
+  await click('save')
+  assert.deepEqual(submitted, { timezone: 'America/New_York' })
+  assert.equal(input('timezone').props.value, 'America/New_York')
+
   change('timezone', 'Europe/Berlin')
   change('recipient', 'unsaved@example.invalid')
   await click('requestCode')

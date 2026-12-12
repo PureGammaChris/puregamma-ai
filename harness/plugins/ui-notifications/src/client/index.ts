@@ -67,7 +67,25 @@ function checkbox(label: string, checked: boolean, onChange: (value: boolean) =>
 async function unwrap<T>(promise: Promise<RemoteResult<T>>): Promise<T> { const result = await promise; if (result.ok) return result.value; throw new Error('remote action failed') }
 function splitList(value: string): string[] | undefined { const items = value.split(',').map((item) => item.trim()).filter(Boolean); return items.length ? items : undefined }
 function formFromView(view: PureGammaDailyBriefUpdate): FormState { return { enabled: view.enabled === true, timezone: view.timezone ?? 'UTC', localTime: view.localTime ?? '08:00', channel: view.channel ?? 'email', channels: (view.channels ?? []).join(', '), reportTypes: (view.reportTypes ?? []).join(', '), locale: view.locale ?? 'en', includePortfolio: view.includePortfolio !== false, includeMarket: view.includeMarket !== false, includeSignals: view.includeSignals !== false, includeRisk: view.includeRisk !== false, includeSentiment: view.includeSentiment !== false, maxLength: view.maxLength === undefined ? '' : String(view.maxLength) } }
-function toUpdate(form: FormState): PureGammaDailyBriefUpdate { const maxLength = form.maxLength.trim() ? Number(form.maxLength) : undefined; return { enabled: form.enabled, timezone: form.timezone.trim(), localTime: form.localTime.trim(), channel: form.channel.trim(), channels: splitList(form.channels), reportTypes: splitList(form.reportTypes), locale: form.locale.trim(), includePortfolio: form.includePortfolio, includeMarket: form.includeMarket, includeSignals: form.includeSignals, includeRisk: form.includeRisk, includeSentiment: form.includeSentiment, maxLength: maxLength !== undefined && Number.isFinite(maxLength) ? maxLength : undefined } }
+function changedFields(original: FormState, value: FormState): Partial<FormState> {
+  const changes: Partial<FormState> = { ...value }
+  for (const key of Object.keys(value) as (keyof FormState)[]) {
+    if (original[key] === value[key]) delete changes[key]
+  }
+  return changes
+}
+
+function toUpdate(form: Partial<FormState>): PureGammaDailyBriefUpdate {
+  const { channels, reportTypes, maxLength, ...fields } = form
+  const update: PureGammaDailyBriefUpdate = { ...fields }
+  for (const key of ['timezone', 'localTime', 'channel', 'locale'] as const) {
+    if (fields[key] !== undefined) update[key] = fields[key].trim()
+  }
+  if (channels !== undefined) update.channels = splitList(channels)
+  if (reportTypes !== undefined) update.reportTypes = splitList(reportTypes)
+  if (maxLength?.trim() && Number.isFinite(Number(maxLength))) update.maxLength = Number(maxLength)
+  return update
+}
 
 function NotificationsSection({ useResource, t, remote }: NotificationsSectionProps): ReactElement {
   const snapshot = useResource<'puregamma-notifications'>(ADDRESS)
@@ -105,11 +123,22 @@ function NotificationsEditor({ view, t, remote }: Pick<NotificationsSectionProps
     try { const result = await operation(); if (!result.available) { setMessage(result.reason ?? t('failed')); return result }; setMessage(t('done')); return result } catch { setMessage(t('failed')); return undefined } finally { setBusy(undefined) }
   }
 
+  // A poll may have changed other preferences since editing began.
+  const update = draft && toUpdate(changedFields(draft.original, draft.value))
+  const canSave = update && Object.values(update).some(value => value !== undefined)
   const save = async (): Promise<void> => {
-    const result = await run('save', () => unwrap(remote.notificationsUpdateDailyBrief(toUpdate(form))))
+    if (!update || !canSave) return
+    const result = await run('save', () => unwrap(remote.notificationsUpdateDailyBrief(update)))
     if (result?.available) {
-      setSaved({ at: result.observedAt, value: result.preferences ?? toUpdate(form) })
-      setDraft(current => current === draft ? undefined : current)
+      const preferences = result.preferences ?? { ...toUpdate(serverForm), ...update }
+      setSaved({ at: result.observedAt, value: preferences })
+      setDraft(current => {
+        if (!current || current === draft) return undefined
+        // Keep only edits made while this request was in flight.
+        const edits = changedFields(form, current.value)
+        const original = formFromView(preferences)
+        return { original, value: { ...original, ...edits } }
+      })
       setMessage(t('saveReady'))
     }
   }
@@ -147,7 +176,7 @@ function NotificationsEditor({ view, t, remote }: Pick<NotificationsSectionProps
       draft && JSON.stringify(draft.original) !== JSON.stringify(serverForm)
         ? createElement('span', { role: 'status' }, t('remoteChanged')) : null,
       draft ? createElement('button', { type: 'button', disabled: busy !== undefined, style: buttonStyle, onClick: () => setDraft(undefined) }, t('discard')) : null,
-      createElement('button', { type: 'button', disabled: busy !== undefined, style: buttonStyle, onClick: () => { void save() } }, busy === 'save' ? t('saving') : t('save')),
+      createElement('button', { type: 'button', disabled: busy !== undefined || !canSave, style: buttonStyle, onClick: () => { void save() } }, busy === 'save' ? t('saving') : t('save')),
     ),
     createElement('div', { style: gridStyle },
       createElement('div', { style: cardStyle }, createElement('strong', null, t('tests')), createElement('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 8 } }, createElement('button', { type: 'button', disabled: busy !== undefined, style: buttonStyle, onClick: () => { void testEmail() } }, busy === 'email-test' ? t('working') : t('emailTest')), createElement('button', { type: 'button', disabled: busy !== undefined, style: buttonStyle, onClick: () => { void testImessage() } }, busy === 'imessage-test' ? t('working') : t('imessageTest')))),
