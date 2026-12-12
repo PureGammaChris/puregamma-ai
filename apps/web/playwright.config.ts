@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = process.env.PLAYWRIGHT_PORT || "3000";
+// Route fixtures read this variable when the workers import their specs.
+// Keep their API stubs on the same origin when only PLAYWRIGHT_PORT is set.
+process.env.PLAYWRIGHT_BASE_URL ||= `http://127.0.0.1:${port}`;
 // `NEXT_PUBLIC_API_URL` is inlined into the client bundle at start-up, so the
 // API host the browser talks to is decided HERE, not by `page.route()`.
 //
@@ -51,7 +54,7 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 3,
   reporter: [["list"], ["html", { open: "never", outputFolder: "../../playwright-report" }]],
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || `http://127.0.0.1:${port}`,
+    baseURL: process.env.PLAYWRIGHT_BASE_URL,
     trace: "retain-on-failure",
     launchOptions: {
       ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
