@@ -1,4 +1,7 @@
 # PureGamma AI
+
+**Frontend on [main](https://github.com/PureGammaChris/puregamma-ai/tree/main)** · [Web app](https://github.com/PureGammaChris/puregamma-ai/tree/main/apps/web) · [OmniRoute](https://github.com/PureGammaChris/puregamma-ai/tree/main/apps/omniroute) · [Japan frontend guide](https://github.com/PureGammaChris/puregamma-ai/blob/main/docs/frontend/JAPAN_FRONTEND_BRIEF.md)
+
 PureGamma AI is an AI-native investment research and decision-support platform for crypto and equity-aware portfolios. It combines market intelligence, portfolio NAV context, agent-based research, DeepSeek Harness deep research, a user-owned memory service, options surface analysis, strategy playbooks, simulated backtests, a trading-mandate foundation (PAPER/SHADOW live today), a gated **LIVE trading control plane** (spot-only, feature-flagged, default disabled), server-computed NAV, billing entitlements, an OpenAI-compatible API gateway, iOS/Android apps, and notification delivery into one research console.
 The versioned declarative Skills Library is documented in
 [`docs/SKILLS_LIBRARY.md`](docs/SKILLS_LIBRARY.md).
@@ -11,7 +14,7 @@ is a point-in-time record, not the current state.
 ## Current state
 
 This README describes the retained `refactor/harness-core-v2` branch. For current
-development and setup instructions, use [`main`](https://github.com/xxxxxwater/puregamma-ai/blob/main/README.md).
+development and setup instructions, use [`main`](https://github.com/PureGammaChris/puregamma-ai/blob/main/README.md).
 This snapshot is a source release candidate, **not a
 production-deployment claim**. Enabling optional providers, Harness/Memory,
 broker connectivity, or LIVE trading remains subject to environment
