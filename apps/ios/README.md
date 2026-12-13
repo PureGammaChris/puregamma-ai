@@ -2,6 +2,18 @@
 
 Production-oriented native client for the existing PureGamma FastAPI platform.
 
+## GitHub release download
+
+[Download the unsigned IPA](https://github.com/PureGammaChris/puregamma-ai/releases/download/v0.3.4/PureGamma-AI-1.6.0-unsigned.ipa) from repository release `v0.3.4`. It contains app version `1.6.0`, build `3`, targeting iPhone with iOS 17 or later. Device installation requires signing and provisioning. To install on a paired development device, use the Xcode steps below. TestFlight requires a separately signed distribution build.
+
+From the download directory on macOS, verify the archive before use:
+
+```sh
+shasum -a 256 PureGamma-AI-1.6.0-unsigned.ipa
+```
+
+Expected SHA-256: `72227093c8f2095e1742f42745ad84d5be2c6633d8f0e392da5d4b41e27c6508`.
+
 ## Open and run
 
 Open `PureGamma.xcodeproj` in Xcode 26 or newer. Copy
@@ -85,8 +97,8 @@ current validation and release blockers.
 
 ## Release packaging (macOS only)
 
-iOS IPAs cannot be built on Windows/Linux; Apple requires Xcode plus a signing
-team. On a Mac, one command produces a versioned, signed IPA into
+Building the iOS app requires Xcode on macOS. For signed packages, configure
+a signing team. The commands below produce a versioned, signed IPA in
 `releases/`, mirroring the Android `releases/` convention:
 
 ```bash

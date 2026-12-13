@@ -6,6 +6,18 @@ opens the production web product inside an authenticated WebView. This keeps the
 Android UI and features aligned with the website, including Billing, Credits,
 Skills, Portfolio, Autopilot and Private Secretary voice conversations.
 
+## Install the GitHub build
+
+[Download the Android APK](https://github.com/PureGammaChris/puregamma-ai/releases/download/v0.3.4/PureGamma-AI-1.6.0.apk) from repository release `v0.3.4`. The app version is `1.6.0` (version code `10`) and requires Android 8.0 (API 26) or later. This is a debug-signed APK for sideloading. Android requires a matching signing certificate to update an existing installation.
+
+From the download directory, run this PowerShell command and compare the result with the expected SHA-256 below. Then open the verified APK on the device and allow installation from the selected file manager if prompted.
+
+```powershell
+(Get-FileHash -Algorithm SHA256 ./PureGamma-AI-1.6.0.apk).Hash.ToLowerInvariant()
+```
+
+Expected SHA-256: `ede1f7ac4c9769f5db3d4b7cd7c221b8a0f0154200f6a49e0ee512091f94391c`.
+
 ## Open and run
 
 Open `apps/android` in Android Studio. The project requires Android Studio with
