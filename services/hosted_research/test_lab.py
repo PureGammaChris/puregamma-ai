@@ -90,6 +90,48 @@ class TestLab(unittest.TestCase):
             self.assertEqual(self.row()["status"],"canceled")
             self.assertIsNone(self.row()["report"])
 
+    def test_send_gateway_timeout_recovers_accepted_job(self):
+        key = self.pilot()
+        request = httpx.Request("POST", "https://provider.invalid/events")
+        timeout = httpx.HTTPStatusError("Gateway timeout", request=request,
+                                        response=httpx.Response(504, request=request))
+        with patch.object(provider, "create", return_value=("sesn_one", "v1", "v1")) as create, \
+                patch.object(provider, "send", side_effect=timeout) as send, \
+                patch.object(provider, "read_result", return_value="Public change [1]") as read:
+            lab.tick()
+            self.assertEqual(self.row()["status"], "running")
+            lab.init()
+            lab.tick()
+        create.assert_called_once_with(key)
+        send.assert_called_once()
+        read.assert_called_once_with("sesn_one")
+        row = self.row()
+        self.assertEqual(row["status"], "completed")
+        self.assertEqual(row["report"], "Public change [1]")
+
+    def test_create_gateway_timeout_fails_without_session(self):
+        self.pilot()
+        request = httpx.Request("POST", "https://provider.invalid/sessions")
+        timeout = httpx.HTTPStatusError("Gateway timeout", request=request,
+                                        response=httpx.Response(504, request=request))
+        with patch.object(provider, "create", side_effect=timeout), \
+                patch.object(provider, "send") as send:
+            lab.tick()
+        send.assert_not_called()
+        row = self.row()
+        self.assertEqual(row["status"], "failed")
+        self.assertFalse(row["remote"])
+
+    def test_rate_limited_dispatch_fails(self):
+        self.pilot()
+        request = httpx.Request("POST", "https://provider.invalid/events")
+        refusal = httpx.HTTPStatusError("Too many requests", request=request,
+                                        response=httpx.Response(429, request=request))
+        with patch.object(provider, "create", return_value=("sesn_one", "v1", "v1")), \
+                patch.object(provider, "send", side_effect=refusal):
+            lab.tick()
+        self.assertEqual(self.row()["status"], "failed")
+
     def test_timeout(self):
         self.pilot()
         with patch.object(time,"time",return_value=time.time()+1801):

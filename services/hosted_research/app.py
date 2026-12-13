@@ -89,6 +89,11 @@ def tick():
             state = "running"
         except httpx.TransportError:
             state = "running" if sid else "failed"
+        except httpx.HTTPStatusError as exc:
+            log.warning("Dispatch received HTTP %s", exc.response.status_code)
+            # The upstream may have accepted the event before a 5xx response.
+            # Poll the recorded session for its result.
+            state = "running" if sid and exc.response.is_server_error else "failed"
         except Exception as exc:
             log.warning("Dispatch stopped: %s", type(exc).__name__)
             state = "failed"
