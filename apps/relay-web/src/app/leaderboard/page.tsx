@@ -1,0 +1,1 @@
+import {MODELS} from '@/lib/constants';import {formatUSD,realCostNano} from '@/lib/money';export default function P(){return <div><h1>Leaderboard — Real Cost</h1>{MODELS.map(m=><p key={m.id} className='num'>{m.id}: {formatUSD(realCostNano(BigInt(m.input),BigInt(m.cached),BigInt(m.output)))}/1M</p>)}</div>}

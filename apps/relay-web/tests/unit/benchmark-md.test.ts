@@ -1,0 +1,1 @@
+import {it,expect} from 'vitest';import {benchMd} from '../../src/lib/mock-store';it('md',()=>{expect(benchMd()).toContain('812')});

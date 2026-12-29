@@ -1,0 +1,1 @@
+export default {content:['./src/**/*.{ts,tsx}'],darkMode:'class',theme:{extend:{colors:{ink:'#090D16',card:'#0F172A',line:'#1E293B'},fontFamily:{sans:['Inter','PingFang SC','Noto Sans CJK SC','sans-serif'],mono:['JetBrains Mono','ui-monospace','monospace']}}},plugins:[]};

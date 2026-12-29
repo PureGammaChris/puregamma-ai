@@ -1,0 +1,1 @@
+import {test,expect} from '@playwright/test';test('mask audit',async({page})=>{await page.goto('/create-account');const els=page.locator('input');for(let i=0;i<await els.count();i++){await expect(els.nth(i)).toHaveAttribute('data-mask','true')}expect(await page.evaluate(()=>localStorage.length)).toBe(0)});

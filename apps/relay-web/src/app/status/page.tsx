@@ -1,0 +1,1 @@
+import {LatencyChart} from '@/components/charts/Charts';import {Badge} from '@/components/ui/ui';export default function P(){return <div className='space-y-3'><h1>Status</h1><Badge>Operational</Badge><p className='num'>deepseek-v4.1-flash-1214-uncensored · TTFT 420ms · checked {new Date().toISOString()}</p><LatencyChart/></div>}

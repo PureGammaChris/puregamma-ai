@@ -1,0 +1,1 @@
+import {it,expect} from 'vitest';import {gpuSchema,ipSchema} from '../../src/lib/schemas';it('schemas',()=>{expect(gpuSchema.safeParse({gpu_hours:499,gpu_type:'H100',region:'us',purpose:'x'}).success).toBe(false);expect(ipSchema.safeParse('10.0.0.0/8').success).toBe(true)});

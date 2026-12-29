@@ -1,0 +1,1 @@
+import {json} from '@/lib/bff';import {store} from '@/lib/mock-store';export async function POST(req:Request){const b=await req.json();if(store.redeemed.has(b.code))return json({error:'already redeemed'},409);store.redeemed.add(b.code);return json({ok:true})}

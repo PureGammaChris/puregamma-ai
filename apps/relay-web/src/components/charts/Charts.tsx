@@ -1,0 +1,3 @@
+'use client';import {BarChart,Bar,XAxis,YAxis,ResponsiveContainer,LineChart,Line} from 'recharts';
+export function SpeedChart(){const d=[{n:'p10',v:180},{n:'median',v:812},{n:'low-load',v:940},{n:'peak',v:1210}];return <div style={{height:220}}><ResponsiveContainer><BarChart data={d}><XAxis dataKey='n'/><YAxis/><Bar dataKey='v' fill='#06B6D4'/></BarChart></ResponsiveContainer></div>}
+export function LatencyChart(){const d=[420,460,430,980,510].map((v,i)=>({i,v}));return <div style={{height:160}}><ResponsiveContainer><LineChart data={d}><Line dataKey='v' stroke='#10B981'/></LineChart></ResponsiveContainer></div>}

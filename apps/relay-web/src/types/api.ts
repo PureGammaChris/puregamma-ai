@@ -1,0 +1,1 @@
+export type Model={id:string;availability:string;context:number;input:string;cached:string;output:string};export type Ledger={id:string;entry_type:string;amount_nano_usd:string;balance_after_nano_usd:string;request_id?:string;created_at:string};

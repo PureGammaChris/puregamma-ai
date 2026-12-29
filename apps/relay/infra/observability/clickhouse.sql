@@ -1,0 +1,1 @@
+CREATE TABLE request_meta (ts DateTime, model String, channel_id String, ttft_ms Int32, prompt_tokens Int32, cached_tokens Int32, completion_tokens Int32, sell_nano_usd Int64, cost_nano_usd Int64, margin_nano_usd Int64) ENGINE=MergeTree ORDER BY ts;

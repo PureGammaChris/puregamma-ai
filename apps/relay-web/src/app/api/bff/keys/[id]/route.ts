@@ -1,0 +1,1 @@
+import {json} from '@/lib/bff';import {store} from '@/lib/mock-store';export async function DELETE(_:Request,{params}:any){const id=(await params).id;const k=store.keys.find(x=>x.id===id);if(k)k.revoked_at=new Date().toISOString() as any;return json({ok:true,revoked:id})}

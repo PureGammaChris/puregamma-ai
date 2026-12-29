@@ -1,0 +1,1 @@
+import {test,expect} from '@playwright/test';test('console',async({page})=>{await page.goto('/app/api-keys');await expect(page.locator('body')).toContainText('API Keys');await page.goto('/app/billing');await expect(page.locator('body')).toContainText('MOCK')});

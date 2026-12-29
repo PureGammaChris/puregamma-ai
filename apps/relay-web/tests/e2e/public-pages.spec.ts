@@ -1,0 +1,1 @@
+import {test,expect} from '@playwright/test';test('public',async({page})=>{for(const p of ['/','/benchmarks','/status','/compliance','/docs']){await page.goto(p);await expect(page.locator('body')).toContainText(/PureGamma|Benchmarks|Status|Compliance|Docs/)}});

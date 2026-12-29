@@ -1,0 +1,1 @@
+import {Code} from '@/components/ui/ui';export default function P(){return <div className='space-y-3'><h1>Docs</h1><p>Claude Code / Cursor / OpenCode: base URL https://api.puregamma.ai, Anthropic /v1/messages, OpenAI /v1/chat/completions.</p><Code>{'export ANTHROPIC_BASE_URL=https://api.puregamma.ai\nexport ANTHROPIC_API_KEY=$KEY'}</Code></div>}

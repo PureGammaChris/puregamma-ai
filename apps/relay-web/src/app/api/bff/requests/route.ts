@@ -1,0 +1,1 @@
+import {json,live,proxy} from '@/lib/bff';import {store} from '@/lib/mock-store';export async function POST(req:Request){if(live())return proxy('/api/access-requests',req);const b=await req.json();if(b.type==='spot_gpu_inquiry'&&b.gpu_hours<500)return json({error:'gpu_hours >= 500'},400);store.requests.push(b);return json({ok:true,status:'pending'})}

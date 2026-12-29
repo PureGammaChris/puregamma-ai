@@ -1,0 +1,1 @@
+import {json} from '@/lib/bff';import {store} from '@/lib/mock-store';export async function GET(){return json({balance:store.balance,reserved:store.reserved,ledger:store.ledger})}

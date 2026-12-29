@@ -1,0 +1,1 @@
+export default function P(){return <div className='space-y-2'><h1>Compliance</h1><p>Interactive zero retention. Batch TTL 24h. Scoped API keys. Form inputs masked in session recordings (data-mask).</p></div>}

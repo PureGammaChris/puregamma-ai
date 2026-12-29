@@ -1,0 +1,2 @@
+import {json,live,proxy} from '@/lib/bff';import {cookies} from 'next/headers';
+export async function POST(req:Request,{params}:any){const slug=(await params).slug.join('/');if(live())return proxy('/api/'+(slug==='login'?'register':slug),req);const c=await cookies();c.set('session','mock-session',{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/'});return json({ok:true,tier:'inference_only'})}
