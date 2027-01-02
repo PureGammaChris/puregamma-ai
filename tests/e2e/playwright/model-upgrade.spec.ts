@@ -523,13 +523,43 @@ test.describe("Agent Chat billing copy follows the settlement record", () => {
   });
 });
 
+/**
+ * The Gateway console is server-rendered from /gateway/{dashboard,keys,
+ * requests,usage}. Those reads go to the offline fixture API
+ * (fixtures/ssr-api.mjs); with the fixture session they return rows that carry
+ * the upgraded model id, without one they are a 401 like any anonymous read.
+ */
 test.describe("Gateway console with the upgraded model", () => {
-  test("model usage, request history and wallet rows still render", async ({ page }) => {
+  test.beforeEach(async ({ page }) => {
     await page.route("**/me", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(USER) }));
+  });
+
+  test("without a session the console says gateway data is unavailable", async ({ page }) => {
     await page.goto("/zh/gateway");
     await expect(page.getByRole("heading", { name: "AI API Gateway" })).toBeVisible();
-    // Usage/keys/requests fall back to their empty states without a session; the
-    // page must stay usable rather than breaking on the new model id.
-    await expect(page.getByText(/Gateway 数据暂不可用|API 可用余额/).first()).toBeVisible();
+    await expect(page.getByText("Gateway 数据暂不可用")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "模型使用" })).toBeVisible();
+    await expect(page.getByText("暂无模型用量")).toBeVisible();
+    await expect(page.getByText("暂无调用记录")).toBeVisible();
+    await expect(page.getByText("暂无充值或用量")).toBeVisible();
+  });
+
+  test("model usage, request history and wallet rows still render", async ({ page, baseURL }) => {
+    await page.context().addCookies([{ name: "pg_session", value: "playwright-fixture-session", url: baseURL ?? "http://127.0.0.1:3000" }]);
+    await page.goto("/zh/gateway");
+    await expect(page.getByRole("heading", { name: "AI API Gateway" })).toBeVisible();
+    await expect(page.getByText("Gateway 数据暂不可用")).toHaveCount(0);
+    await expect(page.getByText("API 可用余额")).toBeVisible();
+    await expect(page.getByText("$19.9877").first()).toBeVisible();
+    const usage = page.locator("section, div").filter({ has: page.getByRole("heading", { name: "模型使用" }) }).last();
+    await expect(usage).toContainText(FLASH);
+    const requests = page.locator("section, div").filter({ has: page.getByRole("heading", { name: "最近请求" }) }).last();
+    // A request row shows the model, token counts, latency, status and cost.
+    await expect(requests).toContainText(FLASH);
+    await expect(requests).toContainText("400 in / 300 out · 840ms");
+    await expect(requests).toContainText("$0.0041");
+    const wallet = page.locator("section, div").filter({ has: page.getByRole("heading", { name: "余额记录" }) }).last();
+    await expect(wallet).toContainText("19.9877");
   });
 });
+

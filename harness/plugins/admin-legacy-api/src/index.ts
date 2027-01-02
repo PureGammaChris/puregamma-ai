@@ -6,11 +6,11 @@ import AdminService, {
   type AdminJson,
   type AdminListQuery,
 } from '@puregamma/dsh-admin'
+import { legacyBearerToken } from '@puregamma/dsh-session-identity'
 
-export interface Config { baseUrl?: string; authTokenEnv?: string; requestTimeoutMs?: number }
+export interface Config { baseUrl?: string; requestTimeoutMs?: number }
 export const Config: z<Config> = z.object({
   baseUrl: z.string().default('http://127.0.0.1:8000'),
-  authTokenEnv: z.string().default('PUREGAMMA_LEGACY_API_TOKEN'),
   requestTimeoutMs: z.number().min(100).max(60000).default(15000),
 })
 
@@ -52,14 +52,12 @@ function listPath(path: string, query: AdminListQuery = {}): string {
 export class LegacyApiAdminProvider extends AdminService {
   static Config = Config
   private readonly baseUrl: string
-  private readonly tokenEnv: string
   private readonly timeoutMs: number
   private readonly controllers = new Set<AbortController>()
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx)
     this.baseUrl = trimSlash(config.baseUrl ?? process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000')
-    this.tokenEnv = config.authTokenEnv ?? 'PUREGAMMA_LEGACY_API_TOKEN'
     this.timeoutMs = config.requestTimeoutMs ?? 15000
     ctx.effect(() => () => {
       for (const controller of this.controllers) controller.abort()
@@ -68,9 +66,7 @@ export class LegacyApiAdminProvider extends AdminService {
   }
 
   private token(): string {
-    const token = process.env[this.tokenEnv]
-    if (!token) throw new Error(`PureGamma Harness admin compatibility provider requires admin bearer token in ${this.tokenEnv}`)
-    return token
+    return legacyBearerToken()
   }
 
   private async get(path: string): Promise<Record<string, AdminJson>> {

@@ -32,61 +32,66 @@
 
     # Account, billing, gateway, ingestion and admin own separate services.
     # Explicit money/account mutations are UI/approval actions, not model tools.
+    # User-scoped compatibility calls read this Host's verified session token
+    # file. They never read a process-wide end-user bearer token.
+    - id: puregamma-session-identity
+      name: '@puregamma/dsh-session-identity'
+      config: { apiBaseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', cookieName: !!js process.env.SESSION_COOKIE_NAME ?? 'pg_session' }
     - id: puregamma-auth-provider
       name: '@puregamma/dsh-auth-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 10000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 10000 }
     - id: puregamma-tool-auth
       name: '@puregamma/dsh-tool-auth'
     - id: puregamma-billing-provider
       name: '@puregamma/dsh-billing-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 15000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 15000 }
     - id: puregamma-tool-billing
       name: '@puregamma/dsh-tool-billing'
     - id: puregamma-api-gateway-provider
       name: '@puregamma/dsh-api-gateway-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 15000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 15000 }
     - id: puregamma-tool-api-gateway
       name: '@puregamma/dsh-tool-api-gateway'
     - id: puregamma-data-sources-provider
       name: '@puregamma/dsh-data-sources-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 30000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 30000 }
     - id: puregamma-tool-data-sources
       name: '@puregamma/dsh-tool-data-sources'
     - id: puregamma-admin-provider
       name: '@puregamma/dsh-admin-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 15000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 15000 }
     - id: puregamma-tool-admin
       name: '@puregamma/dsh-tool-admin'
 
     # Notification send, verification and devices require explicit actions.
     - id: puregamma-notifications-provider
       name: '@puregamma/dsh-notifications-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 15000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 15000 }
     - id: puregamma-tool-notifications
       name: '@puregamma/dsh-tool-notifications'
     - id: puregamma-market-data-provider
       name: '@puregamma/dsh-market-data-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 10000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 10000 }
     - id: puregamma-tool-market-data
       name: '@puregamma/dsh-tool-market-data'
     - id: puregamma-portfolio-provider
       name: '@puregamma/dsh-portfolio-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 10000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 10000 }
     - id: puregamma-tool-portfolio
       name: '@puregamma/dsh-tool-portfolio'
     - id: puregamma-research-provider
       name: '@puregamma/dsh-research-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 10000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 10000 }
     - id: puregamma-tool-research
       name: '@puregamma/dsh-tool-research'
     - id: puregamma-options-provider
       name: '@puregamma/dsh-options-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 10000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 10000 }
     - id: puregamma-tool-options
       name: '@puregamma/dsh-tool-options'
     - id: puregamma-backtest-provider
       name: '@puregamma/dsh-backtest-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 30000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 30000 }
     - id: puregamma-tool-backtest
       name: '@puregamma/dsh-tool-backtest'
 
@@ -94,21 +99,21 @@
     # consume redacted content previews as commands and cannot dispatch tools.
     - id: puregamma-memory-provider
       name: '@puregamma/dsh-memory-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 10000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 10000 }
     - id: puregamma-tool-memory
       name: '@puregamma/dsh-tool-memory'
     - id: puregamma-rsi-planner
       name: '@puregamma/dsh-rsi-orchestrator'
     - id: puregamma-secretary-provider
       name: '@puregamma/dsh-secretary-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 10000, voiceTimeoutMs: 120000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 10000, voiceTimeoutMs: 120000 }
     - id: puregamma-tool-secretary
       name: '@puregamma/dsh-tool-secretary'
     # Agent Skills are provided by the pinned DeepSeek Harness native
     # ctx.skills registry / filesystem provider / tool-skill pipeline.
     - id: puregamma-research-runner-provider
       name: '@puregamma/dsh-research-runner-legacy-api'
-      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', authTokenEnv: PUREGAMMA_LEGACY_API_TOKEN, requestTimeoutMs: 30000, artifactTimeoutMs: 30000 }
+      config: { baseUrl: !!js process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000', requestTimeoutMs: 30000, artifactTimeoutMs: 30000 }
     - id: puregamma-tool-research-runner
       name: '@puregamma/dsh-tool-research-runner'
     # pg-tsy-core-bootstrap stays independent. No live trading on install.

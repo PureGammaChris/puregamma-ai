@@ -8,16 +8,15 @@ import MemoryService, {
   type MemoryScope,
   type MemorySettingsPatch,
 } from '@puregamma/dsh-memory'
+import { legacyBearerToken } from '@puregamma/dsh-session-identity'
 
 export interface Config {
   baseUrl?: string
-  authTokenEnv?: string
   requestTimeoutMs?: number
 }
 
 export const Config: z<Config> = z.object({
   baseUrl: z.string().default('http://127.0.0.1:8000'),
-  authTokenEnv: z.string().default('PUREGAMMA_LEGACY_API_TOKEN'),
   requestTimeoutMs: z.number().min(100).max(60000).default(10000),
 })
 
@@ -87,14 +86,12 @@ export class LegacyApiMemoryProvider extends MemoryService {
   static Config = Config
 
   private readonly baseUrl: string
-  private readonly tokenEnv: string
   private readonly timeoutMs: number
   private readonly controllers = new Set<AbortController>()
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx)
     this.baseUrl = trimSlash(config.baseUrl ?? process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000')
-    this.tokenEnv = config.authTokenEnv ?? 'PUREGAMMA_LEGACY_API_TOKEN'
     this.timeoutMs = config.requestTimeoutMs ?? 10000
 
     ctx.effect(() => () => {
@@ -104,9 +101,7 @@ export class LegacyApiMemoryProvider extends MemoryService {
   }
 
   private token(): string {
-    const token = process.env[this.tokenEnv]
-    if (!token) throw new Error(`PureGamma Harness memory compatibility provider requires bearer token in ${this.tokenEnv}`)
-    return token
+    return legacyBearerToken()
   }
 
   private controller(): AbortController {

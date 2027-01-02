@@ -7,16 +7,15 @@ import MarketDataService, {
   type MarketSnapshot,
   type ProviderHealth,
 } from '@puregamma/dsh-market-data'
+import { legacyBearerToken } from '@puregamma/dsh-session-identity'
 
 export interface Config {
   baseUrl?: string
-  authTokenEnv?: string
   requestTimeoutMs?: number
 }
 
 export const Config: z<Config> = z.object({
   baseUrl: z.string().default('http://127.0.0.1:8000'),
-  authTokenEnv: z.string().default('PUREGAMMA_LEGACY_API_TOKEN'),
   requestTimeoutMs: z.number().min(100).max(60000).default(10000),
 })
 
@@ -92,13 +91,11 @@ export class LegacyApiMarketDataProvider extends MarketDataService {
   static Config = Config
 
   private readonly baseUrl: string
-  private readonly tokenEnv: string
   private readonly timeoutMs: number
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx)
     this.baseUrl = trimSlash(config.baseUrl ?? process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000')
-    this.tokenEnv = config.authTokenEnv ?? 'PUREGAMMA_LEGACY_API_TOKEN'
     this.timeoutMs = config.requestTimeoutMs ?? 10000
   }
 
@@ -162,10 +159,7 @@ export class LegacyApiMarketDataProvider extends MarketDataService {
   }
 
   async news(query: { symbols?: readonly string[]; limit?: number; since?: string }): Promise<readonly MarketNewsItem[]> {
-    const token = process.env[this.tokenEnv]
-    if (token === undefined || token.length === 0) {
-      throw new Error(`legacy news requires bearer token in ${this.tokenEnv}`)
-    }
+    const token = legacyBearerToken()
     const params = new URLSearchParams()
     params.set('limit', String(Math.min(Math.max(query.limit ?? 30, 1), 50)))
     const firstSymbol = query.symbols?.[0]
@@ -213,10 +207,13 @@ export class LegacyApiMarketDataProvider extends MarketDataService {
         detail: error instanceof Error ? error.message : String(error),
       }
     }
-    const token = process.env[this.tokenEnv]
-    const news: ProviderHealth = token
-      ? { provider: 'legacy-puregamma-news', state: market.state, observedAt, detail: market.detail }
-      : { provider: 'legacy-puregamma-news', state: 'unavailable', observedAt, detail: `missing ${this.tokenEnv}` }
+    let news: ProviderHealth
+    try {
+      legacyBearerToken()
+      news = { provider: 'legacy-puregamma-news', state: market.state, observedAt, detail: market.detail }
+    } catch (error) {
+      news = { provider: 'legacy-puregamma-news', state: 'unavailable', observedAt, detail: error instanceof Error ? error.message : String(error) }
+    }
     return [market, news]
   }
 }

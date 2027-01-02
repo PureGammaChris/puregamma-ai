@@ -65,7 +65,6 @@ export function ChatWorkspaceComposer(p: Props) {
   const [changing, setChanging] = useState(false);
   const [limits, setLimits] = useState<{max_file_bytes: number; max_files: number; file_types: string[]} | null>(null);
   useEffect(() => { let active = true; getChatWorkspaceCapabilities().then(value => { if (active) setLimits(value); }).catch(() => { if (active) setError(t.unavailable); }); return () => { active = false; }; }, [t.unavailable]);
-  useEffect(() => { if (textarea.current) { textarea.current.style.height = "auto"; textarea.current.style.height = `${Math.min(textarea.current.scrollHeight, 200)}px`; } }, [p.input]);
 
   async function add(files: File[]) {
     if (p.busy || uploadLock.current || !limits) return;
@@ -135,7 +134,7 @@ export function ChatWorkspaceComposer(p: Props) {
       <textarea ref={node => { textarea.current = node; p.onTextarea?.(node); }} value={p.input} onChange={event => p.onInput(event.target.value)} rows={2} aria-label={t.placeholder} placeholder={t.placeholder} data-testid="chat-composer-input"
         onPaste={event => { if (event.clipboardData.files.length) { event.preventDefault(); void add(Array.from(event.clipboardData.files)); } }}
         onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!uploadLock.current && !changing && !failed.length) p.onSend(); } }}
-        className="block min-h-16 w-full resize-none bg-transparent px-1 py-2 text-base leading-6 text-text-pg outline-none" />
+        className="block min-h-16 max-h-[200px] w-full resize-none overflow-y-auto bg-transparent px-1 py-2 text-base leading-6 text-text-pg outline-none [field-sizing:content]" />
       <div className="flex flex-wrap items-center gap-1.5">
         <input ref={input} type="file" multiple accept={limits?.file_types.map(ext => `.${ext}`).join(",")} className="hidden" onChange={event => void add(Array.from(event.target.files || []))} />
         <button type="button" disabled={p.busy || !!uploading || !limits} onClick={() => input.current?.click()} aria-label={t.add} title={limits ? `${limits.max_files} files · ${limits.max_file_bytes / 1048576} MB/file` : t.unavailable} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg hover:bg-[var(--pg-surface-hover)] disabled:opacity-40"><Paperclip className="h-5 w-5" /></button>

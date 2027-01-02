@@ -1,0 +1,19 @@
+# Harness rollback pin.
+#
+# Rolling back from PureGamma Harness to the previous Next.js web surface, or
+# from one Harness image to an earlier digest, must keep Postgres/Redis volumes
+# intact. This file never recreates pgdata, redisdata, nautilus_state or
+# backtest_artifacts.
+#
+# Usage:
+#   ROLLBACK_IMAGE=puregamma-harness:<previous-sha> docker compose \
+#     -f docker-compose.production.yml \
+#     -f deploy/docker-compose.rollback-harness.yml \
+#     up -d --no-deps harness
+#
+# To restore the legacy Next.js web during an emergency, also enable the
+# legacy-web profile and point Caddy at web:3000 using Caddyfile.legacy-web.
+
+services:
+  harness:
+    image: ${ROLLBACK_IMAGE:?set ROLLBACK_IMAGE to an explicit harness image tag or digest}

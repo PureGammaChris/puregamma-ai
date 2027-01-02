@@ -14,10 +14,17 @@
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
-  "files": ["lib/index.js", "lib/index.d.ts", "lib/index.js.map"],
-  "scripts": { "bundle": "tsdown" },
+  "files": [
+    "lib/index.js",
+    "lib/index.d.ts",
+    "lib/index.js.map"
+  ],
+  "scripts": {
+    "bundle": "tsdown"
+  },
   "dependencies": {
-    "@puregamma/dsh-backtest": "workspace:^"
+    "@puregamma/dsh-backtest": "workspace:^",
+    "@puregamma/dsh-session-identity": "workspace:^"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.2",

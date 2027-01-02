@@ -7,16 +7,15 @@ import SkillsService, {
   type SkillInvocationRequest,
   type SkillJson,
 } from '@puregamma/dsh-skills'
+import { legacyBearerToken } from '@puregamma/dsh-session-identity'
 
 export interface Config {
   baseUrl?: string
-  authTokenEnv?: string
   requestTimeoutMs?: number
 }
 
 export const Config: z<Config> = z.object({
   baseUrl: z.string().default('http://127.0.0.1:8000'),
-  authTokenEnv: z.string().default('PUREGAMMA_LEGACY_API_TOKEN'),
   requestTimeoutMs: z.number().min(100).max(120000).default(30000),
 })
 
@@ -54,14 +53,12 @@ function slug(value: string): string {
 export class LegacyApiSkillsProvider extends SkillsService {
   static Config = Config
   private readonly baseUrl: string
-  private readonly tokenEnv: string
   private readonly timeoutMs: number
   private readonly controllers = new Set<AbortController>()
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx)
     this.baseUrl = trimSlash(config.baseUrl ?? process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000')
-    this.tokenEnv = config.authTokenEnv ?? 'PUREGAMMA_LEGACY_API_TOKEN'
     this.timeoutMs = config.requestTimeoutMs ?? 30000
     ctx.effect(() => () => {
       for (const controller of this.controllers) controller.abort()
@@ -70,9 +67,7 @@ export class LegacyApiSkillsProvider extends SkillsService {
   }
 
   private token(): string {
-    const token = process.env[this.tokenEnv]
-    if (!token) throw new Error(`PureGamma Harness skills compatibility provider requires bearer token in ${this.tokenEnv}`)
-    return token
+    return legacyBearerToken()
   }
 
   private async request(method: 'GET' | 'POST' | 'DELETE', path: string, options: { query?: Record<string, string | number | boolean | undefined>; body?: unknown } = {}): Promise<Record<string, SkillJson>> {

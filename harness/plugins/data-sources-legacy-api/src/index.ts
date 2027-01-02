@@ -6,11 +6,11 @@ import DataSourcesService, {
   type DataSourceJson,
   type FinTwitAccountUpdate,
 } from '@puregamma/dsh-data-sources'
+import { legacyBearerToken } from '@puregamma/dsh-session-identity'
 
-export interface Config { baseUrl?: string; authTokenEnv?: string; requestTimeoutMs?: number }
+export interface Config { baseUrl?: string; requestTimeoutMs?: number }
 export const Config: z<Config> = z.object({
   baseUrl: z.string().default('http://127.0.0.1:8000'),
-  authTokenEnv: z.string().default('PUREGAMMA_LEGACY_API_TOKEN'),
   requestTimeoutMs: z.number().min(100).max(120000).default(30000),
 })
 
@@ -48,14 +48,12 @@ function bounded(value: number | undefined, min: number, max: number, label: str
 export class LegacyApiDataSourcesProvider extends DataSourcesService {
   static Config = Config
   private readonly baseUrl: string
-  private readonly tokenEnv: string
   private readonly timeoutMs: number
   private readonly controllers = new Set<AbortController>()
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx)
     this.baseUrl = trimSlash(config.baseUrl ?? process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000')
-    this.tokenEnv = config.authTokenEnv ?? 'PUREGAMMA_LEGACY_API_TOKEN'
     this.timeoutMs = config.requestTimeoutMs ?? 30000
     ctx.effect(() => () => {
       for (const controller of this.controllers) controller.abort()
@@ -64,9 +62,7 @@ export class LegacyApiDataSourcesProvider extends DataSourcesService {
   }
 
   private token(): string {
-    const token = process.env[this.tokenEnv]
-    if (!token) throw new Error(`PureGamma Harness data-source compatibility provider requires admin bearer token in ${this.tokenEnv}`)
-    return token
+    return legacyBearerToken()
   }
 
   private async request(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<Record<string, DataSourceJson>> {

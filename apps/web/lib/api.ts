@@ -50,6 +50,12 @@ export function apiWebSocketBaseUrl(): string {
  * model preview. Rebuild the origin from the incoming request there.
  */
 async function resolveApiUrl(): Promise<string> {
+  // Server Components fetch from the Next.js process, where the browser's
+  // same-origin `/__dev-api` path is not a usable URL. Playwright points those
+  // reads at the offline fixture API through this variable.
+  if (typeof window === "undefined" && process.env.PUREGAMMA_SERVER_API_URL) {
+    return process.env.PUREGAMMA_SERVER_API_URL;
+  }
   if (typeof window !== "undefined" || ABSOLUTE_URL.test(API_URL)) return API_URL;
   try {
     const { headers } = await import("next/headers");

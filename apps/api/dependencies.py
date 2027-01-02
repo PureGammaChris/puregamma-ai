@@ -80,6 +80,23 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+_SPOOFED_IDENTITY_HEADERS = (
+    "x-user-id",
+    "x-puregamma-user-id",
+    "x-tenant-id",
+    "x-puregamma-tenant-id",
+)
+
+
+def _reject_spoofed_identity_headers(request: Request, user: User) -> None:
+    """Browser- or proxy-supplied user/tenant selectors never override the verified session."""
+    for header in _SPOOFED_IDENTITY_HEADERS:
+        raw = request.headers.get(header)
+        if raw is None or not raw.strip():
+            continue
+        raise HTTPException(status_code=403, detail="Identity headers are not an authorization source")
+
+
 def get_current_user(request: Request, db: Session = Depends(get_db), authorization: str | None = Header(default=None)) -> User:
     token = None
     if authorization:
@@ -95,6 +112,7 @@ def get_current_user(request: Request, db: Session = Depends(get_db), authorizat
             raise HTTPException(status_code=401, detail="User not found")
         if int(claims.get("sv", -1)) != int(user.session_version or 0):
             raise HTTPException(status_code=401, detail="Session has been revoked")
+        _reject_spoofed_identity_headers(request, user)
         return user
     if get_settings().auth_allow_demo_fallback:
         user = db.query(User).filter(User.email == "demo@puregamma.ai").one_or_none()

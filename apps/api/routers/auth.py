@@ -79,6 +79,7 @@ def serialize_user(user: User) -> dict:
         "locale": user.preference.locale if user.preference else "en",
         "created_at": user.created_at.isoformat(),
         "updated_at": user.updated_at.isoformat(),
+        "session_version": int(user.session_version or 0),
     }
 
 

@@ -315,7 +315,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      POCKET_WEB_TARGET: http://web:3000
+      POCKET_WEB_TARGET: http://harness:3080
       POCKET_PORT: "8788"
       POCKET_STATE_DIR: /pocket/state
       POCKET_RPC_SECRET: ${POCKET_RPC_SECRET:-}
@@ -333,9 +333,51 @@ services:
       timeout: 5s
       retries: 10
     depends_on:
-      web: { condition: service_healthy }
+      harness: { condition: service_healthy }
+
+  harness:
+    build:
+      context: .
+      dockerfile: Dockerfile.harness
+      args:
+        DSH_CLIENT_COMMIT_HASH: ${DSH_CLIENT_COMMIT_HASH:?DSH_CLIENT_COMMIT_HASH is required and must be the release git SHA}
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required}
+      PUREGAMMA_LEGACY_API_URL: http://api:8000
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-pg_session}
+      SESSION_COOKIE_DOMAIN: ${SESSION_COOKIE_DOMAIN:?SESSION_COOKIE_DOMAIN is required, for example .puregamma.ai}
+      HARNESS_LISTEN_HOST: "0.0.0.0"
+      HARNESS_LISTEN_PORT: "3080"
+      HARNESS_PROFILE: ${HARNESS_PROFILE:-puregamma}
+      PUREGAMMA_DSH_HOSTS_ROOT: /var/lib/puregamma/dsh-hosts
+      PUREGAMMA_DSH_PUBLIC_ORIGIN: https://${APP_DOMAIN:?APP_DOMAIN is required}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-v4-flash}
+    volumes:
+      - dsh_hosts:/var/lib/puregamma/dsh-hosts
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3080/readyz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    expose: ["3080"]
+    networks: [edge]
+    mem_limit: 768m
+    cpus: 0.70
+    pids_limit: 256
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      api: { condition: service_healthy }
 
   web:
+    profiles: ["legacy-web"]
     build:
       context: .
       dockerfile: apps/web/Dockerfile
@@ -379,7 +421,7 @@ services:
     pids_limit: 128
     security_opt: ["no-new-privileges:true"]
     depends_on:
-      web: { condition: service_healthy }
+      harness: { condition: service_healthy }
       api: { condition: service_healthy }
 
 volumes:
@@ -390,6 +432,7 @@ volumes:
   pocket_state:
   caddy_data:
   caddy_config:
+  dsh_hosts:
 
 networks:
   edge:

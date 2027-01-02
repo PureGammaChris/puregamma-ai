@@ -5,16 +5,15 @@ import ResearchService, {
   type ResearchJson,
   type ResearchKind,
 } from '@puregamma/dsh-research'
+import { legacyBearerToken } from '@puregamma/dsh-session-identity'
 
 export interface Config {
   baseUrl?: string
-  authTokenEnv?: string
   requestTimeoutMs?: number
 }
 
 export const Config: z<Config> = z.object({
   baseUrl: z.string().default('http://127.0.0.1:8000'),
-  authTokenEnv: z.string().default('PUREGAMMA_LEGACY_API_TOKEN'),
   requestTimeoutMs: z.number().min(100).max(60000).default(10000),
 })
 
@@ -91,21 +90,16 @@ export class LegacyApiResearchProvider extends ResearchService {
   static Config = Config
 
   private readonly baseUrl: string
-  private readonly tokenEnv: string
   private readonly timeoutMs: number
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx)
     this.baseUrl = trimSlash(config.baseUrl ?? process.env.PUREGAMMA_LEGACY_API_URL ?? 'http://127.0.0.1:8000')
-    this.tokenEnv = config.authTokenEnv ?? 'PUREGAMMA_LEGACY_API_TOKEN'
     this.timeoutMs = config.requestTimeoutMs ?? 10000
   }
 
   private async request(path: string, query: Record<string, string | number | undefined> = {}): Promise<Record<string, ResearchJson>> {
-    const token = process.env[this.tokenEnv]
-    if (token === undefined || token.length === 0) {
-      throw new Error(`PureGamma Harness research compatibility provider requires bearer token in ${this.tokenEnv}`)
-    }
+    const token = legacyBearerToken()
 
     const url = new URL(`${this.baseUrl}${path}`)
     for (const [key, value] of Object.entries(query)) {

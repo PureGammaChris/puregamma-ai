@@ -499,17 +499,20 @@ test.describe("chat workspace meets WCAG AA", () => {
       );
 
       await openWithTheme(page, "/zh/chat", theme);
-      const audit = await measureStable(page, theme);
-      await page.screenshot({ path: `../../.preview-after/chat-${theme}.png` });
-
       await expectRealSurface(page, true, `chat (${theme})`);
       // These two only exist once the real Chat workspace has mounted, so their
       // presence is what distinguishes "contrast is fine" from "login page".
       // The model badge used to be the first of them, but the current design
       // states the model once — in the composer's selector — and only mentions it
       // again for an abnormal state, so a missing badge is now the healthy case.
+      // Wait for hydration before any screenshot: Playwright's default caret
+      // hiding writes style="caret-color: transparent !important" onto the
+      // textarea, and a late hydrate then reports that injected attribute as a
+      // server/client mismatch.
       await expect(page.getByTestId("chat-composer-input"), `chat (${theme}): the workspace did not mount`).toBeVisible();
       await expect(page.getByTestId("harness-composer"), `chat (${theme}): the harness composer is missing`).toBeVisible();
+      const audit = await measureStable(page, theme);
+      await page.screenshot({ path: `../../.preview-after/chat-${theme}.png`, caret: "initial" });
 
       expect(audit.stats.measured, `the chat workspace did not render\n${report(audit)}`).toBeGreaterThanOrEqual(15);
       expect(audit.failures, `contrast violations in chat (${theme})\n${report(audit)}`).toEqual([]);

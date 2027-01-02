@@ -12,7 +12,10 @@ puregamma.ai, www.puregamma.ai {
 		Permissions-Policy "camera=(), microphone=(self), geolocation=()"
 		-Server
 	}
-	reverse_proxy web:3000
+	# Application traffic terminates on PureGamma Harness. The legacy Next.js
+	# image is retained only as an explicit rollback target, never as the
+	# default production web surface.
+	reverse_proxy harness:3080
 }
 
 {$API_DOMAIN} {

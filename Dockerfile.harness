@@ -1,0 +1,46 @@
+# syntax=docker/dockerfile:1.7
+FROM node:22-bookworm-slim AS dsh-build
+WORKDIR /src
+ARG DSH_CLIENT_COMMIT_HASH
+ENV DSH_CLIENT_COMMIT_HASH=${DSH_CLIENT_COMMIT_HASH}
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential python3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && corepack enable && corepack prepare pnpm@11.7.0 --activate
+COPY vendor/deepseek-harness ./vendor/deepseek-harness
+RUN test -n "$DSH_CLIENT_COMMIT_HASH" \
+    && pnpm --dir vendor/deepseek-harness install --frozen-lockfile --ignore-scripts \
+    && pnpm --dir vendor/deepseek-harness run build
+
+FROM node:22-bookworm-slim AS harness-build
+WORKDIR /src
+RUN corepack enable && corepack prepare pnpm@11.7.0 --activate
+COPY --from=dsh-build /src/vendor/deepseek-harness ./vendor/deepseek-harness
+COPY harness ./harness
+# Architecture and retirement gates inventory the legacy surfaces they own.
+COPY apps/api/routers ./apps/api/routers
+COPY apps/web/app ./apps/web/app
+RUN pnpm --dir harness install --no-frozen-lockfile \
+    && pnpm --dir harness run check
+
+FROM node:22-bookworm-slim
+WORKDIR /opt/puregamma
+RUN corepack enable && corepack prepare pnpm@11.7.0 --activate \
+    && useradd --system --uid 10001 --home /opt/puregamma --shell /usr/sbin/nologin harness
+COPY --from=dsh-build /src/vendor/deepseek-harness /opt/puregamma/vendor/deepseek-harness
+COPY --from=harness-build /src/harness /opt/puregamma/harness
+COPY harness/docker /opt/puregamma/harness/docker
+ENV NODE_ENV=production \
+    DSH_HOME=/var/lib/puregamma/dsh \
+    PUREGAMMA_DSH_HOSTS_ROOT=/var/lib/puregamma/dsh-hosts \
+    HARNESS_LISTEN_HOST=0.0.0.0 \
+    HARNESS_LISTEN_PORT=3080 \
+    PATH="/opt/puregamma/vendor/deepseek-harness/apps/cli/node_modules/.bin:/opt/puregamma/vendor/deepseek-harness/node_modules/.bin:${PATH}"
+RUN mkdir -p /var/lib/puregamma/dsh /var/lib/puregamma/dsh-hosts \
+    && ln -sf /opt/puregamma/vendor/deepseek-harness/apps/cli/lib/bin.js /usr/local/bin/dsh \
+    && chmod +x /opt/puregamma/vendor/deepseek-harness/apps/cli/lib/bin.js \
+    && chown -R harness:harness /opt/puregamma /var/lib/puregamma
+USER harness
+EXPOSE 3080
+HEALTHCHECK --interval=15s --timeout=5s --retries=10 CMD node -e "fetch('http://127.0.0.1:3080/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+CMD ["node", "/opt/puregamma/harness/docker/entrypoint.mjs"]

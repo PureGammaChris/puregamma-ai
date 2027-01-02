@@ -118,7 +118,7 @@ jobs:
         run: |
           set -euo pipefail
           for pkg in \
-            auth auth-legacy-api tool-auth \
+            session-identity auth auth-legacy-api tool-auth \
             billing billing-legacy-api tool-billing \
             api-gateway api-gateway-legacy-api tool-api-gateway \
             data-sources data-sources-legacy-api tool-data-sources \

@@ -142,6 +142,12 @@ pnpm --dir harness install --no-frozen-lockfile
 pnpm --dir harness run check
 ```
 
+Production delivery uses `Dockerfile.harness`, the `harness` service in
+`docker-compose.production.yml`, and Caddy `reverse_proxy harness:3080`.
+See `deploy/harness-production.md` for health probes, secrets, and rollback.
+User-scoped compatibility calls bind a verified per-request session identity;
+they do not read a process-wide `PUREGAMMA_LEGACY_API_TOKEN`.
+
 `pnpm run check` runs an architecture guard before TypeScript/build. It rejects:
 
 - direct `harness/plugins/*` imports from legacy `apps/`, `packages/` or `services/`;
